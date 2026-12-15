@@ -180,7 +180,11 @@ def check_spawns():
         )
         response.raise_for_status()
 
-        data = response.json()
+        print("STATUS:", response.status_code)
+print("CONTENT TYPE:", response.headers.get("content-type"))
+print("PAGE DATA:", response.text[:2000])
+
+data = response.json()
         records = extract_records(data)
 
         if not records:
