@@ -6,147 +6,275 @@ import requests
 
 TOKEN = os.getenv("BOT_TOKEN")
 if not TOKEN:
-    raise RuntimeError("BOT_TOKEN is missing in hosting settings")
+    raise RuntimeError("BOT_TOKEN is missing")
 
-GAME_UNIVERSE_ID = "10563114921"
-GAME_API = (
-    "https://games.roblox.com/v1/games"
-    f"?universeIds={GAME_UNIVERSE_ID}"
-)
-TELEGRAM_API = f"https://api.telegram.org/bot{TOKEN}"
+TELEGRAM = f"https://api.telegram.org/bot{TOKEN}"
 
+# رابط سجل البلاغات - يحتاج تأكيد الاستجابة
+SOURCE_URL = "https://stealegg.com/api/live-history.php?lang=en"
+
+INTERVAL = 60
 SUBSCRIBERS_FILE = "subscribers.json"
-STATE_FILE = "game_state.json"
-CHECK_INTERVAL = 180  # 3 minutes
+STATE_FILE = "egg_state.json"
+
+session = requests.Session()
+subscribers = set()
+state = {"seen": [], "initialized": False}
+offset = 0
 
 
-def load_json(filename, default):
+def load_json(file, default):
     try:
-        with open(filename, "r", encoding="utf-8") as f:
+        with open(file, "r", encoding="utf-8") as f:
             return json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError):
+    except (OSError, ValueError):
         return default
 
 
-def save_json(filename, data):
-    with open(filename, "w", encoding="utf-8") as f:
-        json.dump(data, f)
+def save_json(file, data):
+    temp = file + ".tmp"
+    with open(temp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False)
+    os.replace(temp, file)
 
 
-subscribers = load_json(SUBSCRIBERS_FILE, [])
-state = load_json(STATE_FILE, {})
-offset = 0
+subscribers = set(load_json(SUBSCRIBERS_FILE, []))
+state = load_json(STATE_FILE, state)
 
 
 def send_message(chat_id, text):
     try:
-        response = requests.post(
-            f"{TELEGRAM_API}/sendMessage",
+        session.post(
+            TELEGRAM + "/sendMessage",
             data={"chat_id": chat_id, "text": text},
-            timeout=15
+            timeout=20
+        ).raise_for_status()
+    except requests.RequestException as e:
+        print("Send message error:", e)
+
+
+def send_spawn(record):
+    pet = get_value(record, [
+        "petName", "pet_name", "animal",
+        "creature", "name", "pet"
+    ]) or "غير معروف"
+
+    rarity = get_value(record, [
+        "rarity", "eggRarity", "egg_rarity"
+    ]) or "غير معروف"
+
+    value = get_value(record, [
+        "eggValue", "egg_value", "value",
+        "price", "worth"
+    ]) or "غير متوفر"
+
+    speed = get_value(record, [
+        "recommendedSpeed", "recommended_speed",
+        "requiredSpeed", "required_speed",
+        "speed"
+    ]) or "غير متوفر"
+
+    spawned = get_value(record, [
+        "spawned", "spawnedAt", "spawned_at",
+        "time", "created_at", "timestamp"
+    ]) or "غير معروف"
+
+    image_url = get_value(record, [
+        "image", "imageUrl", "image_url",
+        "petImage", "pet_image", "thumbnail"
+    ])
+
+    caption = (
+        "🥚 ظهور بيضة نادرة جديدة!\n\n"
+        f"🐾 الحيوان: {pet}\n"
+        f"💎 ندرة البيضة: {rarity}\n"
+        f"💰 قيمة البيضة: {value}\n"
+        f"⚡ السرعة المطلوبة: {speed}\n"
+        f"🕒 الوقت: {spawned}\n\n"
+        "🌐 المصدر: Steal An Egg"
+    )
+
+    for chat_id in list(subscribers):
+        try:
+            if image_url and str(image_url).startswith("https://"):
+                r = session.post(
+                    TELEGRAM + "/sendPhoto",
+                    data={
+                        "chat_id": chat_id,
+                        "photo": image_url,
+                        "caption": caption
+                    },
+                    timeout=25
+                )
+                r.raise_for_status()
+            else:
+                send_message(chat_id, caption)
+
+        except requests.RequestException as e:
+            print("Photo/message error:", e)
+
+
+def get_value(record, names):
+    if not isinstance(record, dict):
+        return None
+
+    for name in names:
+        value = record.get(name)
+        if isinstance(value, (str, int, float)):
+            return value
+
+        if isinstance(value, dict):
+            for key in ("name", "value", "url", "src"):
+                if value.get(key):
+                    return value[key]
+
+    # البحث داخل بيانات الحيوان المتداخلة
+    for key in ("pet", "animal", "egg", "creature"):
+        nested = record.get(key)
+        if isinstance(nested, dict):
+            for name in names:
+                value = nested.get(name)
+                if isinstance(value, (str, int, float)):
+                    return value
+
+    return None
+
+
+def extract_records(data):
+    if isinstance(data, list):
+        return [x for x in data if isinstance(x, dict)]
+
+    if not isinstance(data, dict):
+        return []
+
+    for key in ("records", "spawns", "history",
+                "items", "results", "data"):
+        value = data.get(key)
+
+        if isinstance(value, list):
+            return [x for x in value if isinstance(x, dict)]
+
+        if isinstance(value, dict):
+            found = extract_records(value)
+            if found:
+                return found
+
+    return []
+
+
+def record_id(record):
+    for key in ("id", "spawnId", "spawn_id", "uuid"):
+        if record.get(key) is not None:
+            return str(record[key])
+
+    # معرف بديل لمنع تكرار السجل نفسه
+    return json.dumps(record, sort_keys=True, ensure_ascii=False)
+
+
+def check_spawns():
+    try:
+        response = session.get(
+            SOURCE_URL,
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=25
         )
         response.raise_for_status()
-    except requests.RequestException as error:
-        print("Telegram send error:", error)
 
+        data = response.json()
+        records = extract_records(data)
 
-def check_game_update():
-    try:
-        response = requests.get(GAME_API, timeout=20)
-        response.raise_for_status()
-        games = response.json().get("data", [])
-
-        if not games:
-            print("Roblox returned no game data")
+        if not records:
+            print("No records found. API structure:", str(data)[:1500])
             return
 
-        game = games[0]
-        updated = game.get("updated")
-        game_name = game.get("name", "Steal An Egg")
+        rare_records = [
+            r for r in records
+            if str(get_value(r, [
+                "rarity", "eggRarity", "egg_rarity"
+            ]) or "").lower() in ("secret", "eternal", "divine")
+        ]
 
-        if not updated:
-            print("No update date found")
-            return
+        ids = [record_id(r) for r in rare_records]
+        seen = set(state.get("seen", []))
 
-        previous = state.get("last_updated")
-
-        if previous is None:
-            state["last_updated"] = updated
+        # أول تشغيل: حفظ السجلات القديمة دون إرسالها
+        if not state.get("initialized"):
+            state["seen"] = ids[-500:]
+            state["initialized"] = True
             save_json(STATE_FILE, state)
-            print("Saved first update date:", updated)
+            print("Initial history saved:", len(ids))
             return
 
-        if updated != previous:
-            state["last_updated"] = updated
-            save_json(STATE_FILE, state)
+        new_records = [r for r in rare_records
+                       if record_id(r) not in seen]
 
-            message = (
-                f"🥚 تحديث جديد محتمل في {game_name}!\n"
-                f"🕒 تاريخ التحديث: {updated}\n"
-                "افتح اللعبة لمعرفة التفاصيل:\n"
-                "https://www.roblox.com/games/107778070777162/"
+        # الأقدم أولاً عند إرسال عدة بلاغات
+        for record in reversed(new_records):
+            send_spawn(record)
+
+        state["seen"] = list(seen.union(ids))[-500:]
+        save_json(STATE_FILE, state)
+
+        print("Checked:", len(records),
+              "Rare:", len(rare_records),
+              "New:", len(new_records))
+
+    except (requests.RequestException, ValueError) as e:
+        print("Source/API error:", e)
+
+
+def handle_updates():
+    global offset
+
+    response = session.get(
+        TELEGRAM + "/getUpdates",
+        params={"offset": offset, "timeout": 20},
+        timeout=30
+    )
+    response.raise_for_status()
+
+    for update in response.json().get("result", []):
+        offset = update["update_id"] + 1
+
+        message = update.get("message", {})
+        chat_id = message.get("chat", {}).get("id")
+        text = message.get("text", "").strip()
+
+        if not chat_id:
+            continue
+
+        if text == "/start":
+            subscribers.add(chat_id)
+            save_json(SUBSCRIBERS_FILE, list(subscribers))
+            send_message(
+                chat_id,
+                "🥚 تم اشتراكك في تنبيهات البيوض النادرة!\n"
+                "سأرسل لك Secret وEternal وDivine."
             )
 
-            for chat_id in subscribers:
-                send_message(chat_id, message)
+        elif text == "/stop":
+            subscribers.discard(chat_id)
+            save_json(SUBSCRIBERS_FILE, list(subscribers))
+            send_message(chat_id, "تم إيقاف اشتراكك.")
 
-            print("New game update detected!")
+        else:
+            send_message(
+                chat_id,
+                "استخدم /start للاشتراك أو /stop لإيقاف التنبيهات."
+            )
 
-    except requests.RequestException as error:
-        print("Roblox check error:", error)
 
-
-print("🥚 Egg bot is starting...")
+print("🥚 Eggslob bot started!")
 next_check = 0
 
 while True:
     try:
-        # Check Roblox every 10 minutes
         if time.time() >= next_check:
-            check_game_update()
-            next_check = time.time() + CHECK_INTERVAL
+            check_spawns()
+            next_check = time.time() + INTERVAL
 
-        # Receive Telegram messages
-        response = requests.get(
-            f"{TELEGRAM_API}/getUpdates",
-            params={"offset": offset, "timeout": 25},
-            timeout=35
-        )
-        response.raise_for_status()
-        data = response.json()
+        handle_updates()
 
-        for update in data.get("result", []):
-            offset = update["update_id"] + 1
-            message = update.get("message", {})
-            chat = message.get("chat", {})
-            chat_id = chat.get("id")
-
-            if not chat_id:
-                continue
-
-            if chat_id not in subscribers:
-                subscribers.append(chat_id)
-                save_json(SUBSCRIBERS_FILE, subscribers)
-
-            text = message.get("text", "").strip()
-
-            if text == "/start":
-                send_message(
-                    chat_id,
-                    "🥚 أهلاً بك!\n"
-                    "تم تفعيل اشتراكك في تنبيهات تحديثات Steal An Egg.\n"
-                    "سأفحص اللعبة كل 10 دقائق."
-                )
-            else:
-                send_message(
-                    chat_id,
-                    "🥚 أنت مشترك في تنبيهات Steal An Egg!\n"
-                    "سأخبرك عندما أكتشف تاريخ تحديث جديد."
-                )
-
-    except requests.RequestException as error:
-        print("Connection error:", error)
-        time.sleep(5)
-    except Exception as error:
-        print("Unexpected error:", error)
+    except Exception as e:
+        print("Bot error:", e)
         time.sleep(5)
