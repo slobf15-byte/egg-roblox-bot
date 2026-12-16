@@ -29,6 +29,8 @@ if TOKEN.startswith(("https://", "http://", "t.me/")):
     raise RuntimeError("ضع توكن BotFather وليس رابط البوت")
 
 TELEGRAM_API = f"https://api.telegram.org/bot{TOKEN}"
+# وجهة التنبيهات المباشرة: قناة EGGSLOB (يمكن تغييرها من متغير البيئة)
+TELEGRAM_CHANNEL_ID = os.getenv("TELEGRAM_CHANNEL_ID", "@s_lobegg").strip()
 BASE_URL = "https://stealegg.com"
 
 HISTORY_URL = os.getenv(
@@ -378,10 +380,24 @@ def send_photo(chat_id, image_url, caption):
         return send_text(chat_id, caption)
 
 
+def notification_targets():
+    """القناة هي الوجهة الأساسية؛ المشتركون الحاليون يستمرون باستقبال التنبيهات أيضاً."""
+    targets = []
+    if TELEGRAM_CHANNEL_ID:
+        targets.append(TELEGRAM_CHANNEL_ID)
+    targets.extend(list(subscribers))
+    # إزالة التكرار مع الحفاظ على ترتيب الوجهات.
+    return list(dict.fromkeys(str(target) for target in targets if str(target).strip()))
+
+
 def broadcast(message, image_url=None):
     successes = 0
     failed = []
-    for chat_id in list(subscribers):
+    targets = notification_targets()
+    if not targets:
+        log.error("لا توجد وجهة Telegram محددة لإرسال التنبيهات.")
+        return successes, failed
+    for chat_id in targets:
         ok = send_photo(chat_id, image_url, message) if image_url else send_text(chat_id, message)
         if ok:
             successes += 1
@@ -393,7 +409,11 @@ def broadcast(message, image_url=None):
 def broadcast_two_photos(message, egg_image, pet_image):
     successes = 0
     failed = []
-    for chat_id in list(subscribers):
+    targets = notification_targets()
+    if not targets:
+        log.error("لا توجد وجهة Telegram محددة لإرسال التنبيهات.")
+        return successes, failed
+    for chat_id in targets:
         # التنبيه النصي أولاً حتى لا يمنع فشل الصور وصول الخبر.
         ok = send_text(chat_id, message)
         if ok:
@@ -1089,22 +1109,23 @@ def format_discord_event_alert(raw_text):
     return text
 
 def forward_discord_alert(text, images, is_egg_alert=False):
-    if not subscribers:
-        log.warning("Discord alert received but there are no Telegram subscribers.")
-        return 0
-
     message = (
         format_discord_egg_alert(text)
         if is_egg_alert
         else format_discord_event_alert(text)
     )
     sent = 0
-    for chat_id in list(subscribers):
+    targets = notification_targets()
+    if not targets:
+        log.error("تعذر تحويل تنبيه Discord: لا توجد وجهة Telegram محددة.")
+        return sent
+    for chat_id in targets:
         if send_text(chat_id, message):
             sent += 1
         for image_url in images:
             caption = "🖼️ صورة البيضة من المصدر" if is_egg_alert else "🖼️ صورة الحدث من المصدر"
             send_photo(chat_id, image_url, caption)
+    log.info("Discord alert forwarded to %s Telegram destinations.", len(targets))
     return sent
 
 
