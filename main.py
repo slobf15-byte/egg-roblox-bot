@@ -5,7 +5,10 @@ import time
 import hashlib
 import logging
 import threading
+from io import BytesIO
 from datetime import datetime, timezone, timedelta
+
+from PIL import Image, ImageOps
 from urllib.parse import urljoin
 
 import requests
@@ -361,19 +364,31 @@ def send_text(chat_id, message):
         return False
 
 
-def send_photo(chat_id, image_url, caption):
+def send_photo(chat_id, image_url, caption, small_square=False):
     if not image_url:
         return send_text(chat_id, caption)
     try:
-        telegram_call(
-            "sendPhoto",
-            data={
-                "chat_id": chat_id,
-                "photo": image_url,
-                "caption": caption[:1000],
-            },
-            timeout=12,
-        )
+        if small_square:
+            # صور الحيوانات تظهر كمربعات صغيرة بدلاً من الصور الكبيرة.
+            image_response = session.get(image_url, timeout=10)
+            image_response.raise_for_status()
+            with Image.open(BytesIO(image_response.content)) as original:
+                image = ImageOps.fit(original.convert("RGB"), (320, 320), method=Image.Resampling.LANCZOS)
+                buffer = BytesIO()
+                image.save(buffer, format="JPEG", quality=82, optimize=True)
+                buffer.seek(0)
+            response = session.post(
+                f"{TELEGRAM_API}/sendPhoto",
+                data={"chat_id": chat_id, "caption": caption[:1000]},
+                files={"photo": ("animal.jpg", buffer, "image/jpeg")},
+                timeout=15,
+            )
+            response.raise_for_status()
+            result = response.json()
+            if not result.get("ok"):
+                raise RuntimeError(f"Telegram API error: {result}")
+        else:
+            telegram_call("sendPhoto", data={"chat_id": chat_id, "photo": image_url, "caption": caption[:1000]}, timeout=12)
         return True
     except Exception as exc:
         log.warning("تعذر إرسال الصورة إلى %s: %s", chat_id, exc)
@@ -984,6 +999,41 @@ def translate_metric(value, per_second=False):
     return result
 
 
+def extract_discord_embed_alerts(message):
+    """Return one independent (text, images) payload for every Discord embed."""
+    payloads = []
+    attachment_images = []
+    for attachment in message.attachments:
+        content_type = (attachment.content_type or "").lower()
+        filename = (attachment.filename or "").lower()
+        if content_type.startswith("image/") or filename.endswith((".png", ".jpg", ".jpeg", ".webp", ".gif")):
+            attachment_images.append(attachment.url)
+    for index, embed in enumerate(message.embeds):
+        parts = []
+        if embed.title:
+            parts.append(clean_text(embed.title))
+        if embed.description:
+            parts.append(clean_text(embed.description))
+        for field in embed.fields:
+            if field.name:
+                parts.append(clean_text(field.name))
+            if field.value:
+                parts.append(clean_text(field.value))
+        if embed.url:
+            parts.append(embed.url)
+        images = []
+        if embed.image and embed.image.url:
+            images.append(embed.image.url)
+        elif embed.thumbnail and embed.thumbnail.url:
+            images.append(embed.thumbnail.url)
+        elif len(attachment_images) == len(message.embeds):
+            images.append(attachment_images[index])
+        payload_text = "\n".join(part for part in parts if part)
+        if payload_text or images:
+            payloads.append((payload_text, list(dict.fromkeys(images))))
+    return payloads
+
+
 def format_discord_egg_alert(raw_text):
     """Convert the source alert into a clean Arabic-only Telegram message."""
     text = raw_text or ""
@@ -1109,11 +1159,7 @@ def format_discord_event_alert(raw_text):
     return text
 
 def forward_discord_alert(text, images, is_egg_alert=False):
-    message = (
-        format_discord_egg_alert(text)
-        if is_egg_alert
-        else format_discord_event_alert(text)
-    )
+    message = format_discord_egg_alert(text) if is_egg_alert else format_discord_event_alert(text)
     sent = 0
     targets = notification_targets()
     if not targets:
@@ -1123,8 +1169,8 @@ def forward_discord_alert(text, images, is_egg_alert=False):
         if send_text(chat_id, message):
             sent += 1
         for image_url in images:
-            caption = "🖼️ صورة البيضة من المصدر" if is_egg_alert else "🖼️ صورة الحدث من المصدر"
-            send_photo(chat_id, image_url, caption)
+            caption = "🐾 صورة الحيوان من المصدر" if is_egg_alert else "🖼️ صورة الحدث من المصدر"
+            send_photo(chat_id, image_url, caption, small_square=is_egg_alert)
     log.info("Discord alert forwarded to %s Telegram destinations.", len(targets))
     return sent
 
@@ -1220,11 +1266,19 @@ def start_discord_bridge():
             len(images),
         )
 
-        # The configured Discord channel is an alerts channel: forward both egg alerts and event alerts.
-        # Telegram HTTP calls run off the Discord event loop to keep the Gateway listener responsive.
-        await __import__("asyncio").to_thread(
-            forward_discord_alert, text, images, is_egg_alert
-        )
+        # كل Embed يمثل تنبيهاً مستقلاً، مع إبقاء صورة الحيوان مع بياناته.
+        embed_payloads = extract_discord_embed_alerts(message)
+        if embed_payloads:
+            for embed_text, embed_images in embed_payloads:
+                if not embed_text:
+                    continue
+                embed_is_egg = looks_like_egg_alert(embed_text)
+                await __import__("asyncio").to_thread(
+                    forward_discord_alert, embed_text, embed_images, embed_is_egg
+                )
+        else:
+            # دعم الرسائل التي لا تحتوي على Embeds.
+            await __import__("asyncio").to_thread(forward_discord_alert, text, images, is_egg_alert)
         discord_seen.add(message_id)
         save_discord_seen()
 
