@@ -1028,7 +1028,7 @@ def extract_discord_embed_alerts(message):
             images.append(embed.thumbnail.url)
         elif len(attachment_images) == len(message.embeds):
             images.append(attachment_images[index])
-        payload_text = "\\n".join(part for part in parts if part)
+        payload_text = "\n".join(part for part in parts if part)
         if payload_text or images:
             payloads.append((payload_text, list(dict.fromkeys(images))))
     return payloads
