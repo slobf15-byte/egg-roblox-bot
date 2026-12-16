@@ -368,17 +368,21 @@ def send_photo(chat_id, image_url, caption, small_square=False):
     if not image_url:
         return send_text(chat_id, caption)
     try:
-        # تصغير جميع الصور المرسلة إلى تيليجرام إلى 32×32 مع ضغط قوي.
+        # صور الحيوانات المصغرة تكون 96×96؛ وباقي الصور تُحدّ إلى 640px.
         image_response = session.get(image_url, timeout=10)
         image_response.raise_for_status()
         with Image.open(BytesIO(image_response.content)) as original:
-            image = ImageOps.fit(
-                original.convert("RGB"),
-                (32, 32),
-                method=Image.Resampling.LANCZOS,
-            )
+            rgb = original.convert("RGB")
+            if small_square:
+                image = ImageOps.fit(
+                    rgb, (96, 96), method=Image.Resampling.LANCZOS
+                )
+            else:
+                image = ImageOps.contain(
+                    rgb, (640, 640), method=Image.Resampling.LANCZOS
+                )
             buffer = BytesIO()
-            image.save(buffer, format="JPEG", quality=25, optimize=True)
+            image.save(buffer, format="JPEG", quality=55, optimize=True)
             buffer.seek(0)
 
         response = session.post(
@@ -1288,11 +1292,20 @@ def forward_discord_alert(text, images, is_egg_alert=False):
         log.error("تعذر تحويل تنبيه Discord: لا توجد وجهة Telegram محددة.")
         return sent
     for chat_id in targets:
-        if send_text(chat_id, message):
-            sent += 1
-        for image_url in images:
-            caption = "🐾 صورة الحيوان من المصدر" if is_egg_alert else "🖼️ صورة الحدث من المصدر"
-            send_photo(chat_id, image_url, caption, small_square=is_egg_alert)
+        if is_egg_alert and images:
+            # تنبيه الحيوان وصورته في رسالة Telegram واحدة: الصورة مرفقة بالنص كتعليق.
+            if send_photo(chat_id, images[0], message, small_square=True):
+                sent += 1
+            else:
+                # عند تعذر الصورة، لا نفقد معلومات الحيوان.
+                if send_text(chat_id, message):
+                    sent += 1
+        else:
+            if send_text(chat_id, message):
+                sent += 1
+            if not is_egg_alert:
+                for image_url in images:
+                    send_photo(chat_id, image_url, "🖼️ صورة الحدث من المصدر")
     log.info("Discord alert forwarded to %s Telegram destinations.", len(targets))
     return sent
 
