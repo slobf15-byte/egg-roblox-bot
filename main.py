@@ -8,7 +8,7 @@ import threading
 from io import BytesIO
 from datetime import datetime, timezone, timedelta
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, ImageFont
 from urllib.parse import urljoin
 
 import requests
