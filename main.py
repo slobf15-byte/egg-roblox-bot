@@ -1024,18 +1024,89 @@ def format_discord_egg_alert(raw_text):
     return "\n".join(lines)
 
 
-def forward_discord_alert(text, images):
+
+def format_discord_event_alert(raw_text):
+    """Translate Discord event announcements to a consistent Arabic Telegram message."""
+    text = raw_text or ""
+    text = re.sub(r"<a?:[A-Za-z0-9_]+:\\d+>", " ", text)
+    text = re.sub(r"\\[([^\\]]+)\\]\\((https?://[^)]+)\\)", r"\\1 - \\2", text)
+    text = text.replace("**", " ").replace("__", " ").replace(chr(96), " ")
+    text = re.sub(r"https?://discord\\.com/channels/\\S+", " ", text)
+
+    # Translate event names before translating the shorter labels.
+    translations = [
+        ("Alien Tidal Surge", "موجة المد الفضائية"),
+        ("Butterfly Bloom", "ازدهار الفراشات"),
+        ("Cosmic Eclipse", "الكسوف الكوني"),
+        ("Christmas Mines", "مناجم الكريسماس"),
+        ("Christmas Elevator", "مصعد الكريسماس"),
+        ("Elevator Opening", "فتح المصعد"),
+        ("Mine Elevator", "مصعد المنجم"),
+        ("Mining Gate", "بوابة المنجم"),
+        ("Mines Gate", "بوابة المنجم"),
+        ("Mine Gate", "بوابة المنجم"),
+        ("Lake Flooding", "فيضان البحيرة"),
+        ("Lake Flood", "فيضان البحيرة"),
+        ("Tidal Surge", "موجة المد"),
+        ("Slick Rick", "سليك ريك"),
+        ("Skyfall", "سقوط السماء"),
+        ("Event Started", "بدأ الحدث"),
+        ("Event Ended", "انتهى الحدث"),
+        ("has started", "بدأ"),
+        ("has ended", "انتهى"),
+        ("started", "بدأ"),
+        ("ended", "انتهى"),
+        ("currently active", "نشط حالياً"),
+        ("active now", "نشط الآن"),
+        ("starts in", "يبدأ خلال"),
+        ("ends in", "ينتهي خلال"),
+        ("remaining", "متبقي"),
+        ("duration", "المدة"),
+        ("location", "المنطقة"),
+        ("event", "الحدث"),
+        ("time", "الوقت"),
+        ("starts", "يبدأ"),
+        ("ends", "ينتهي"),
+        ("minutes", "دقائق"),
+        ("minute", "دقيقة"),
+        ("seconds", "ثوانٍ"),
+        ("second", "ثانية"),
+        ("hours", "ساعات"),
+        ("hour", "ساعة"),
+        ("server", "السيرفر"),
+        ("join game", "رابط دخول اللعبة"),
+        ("open now", "مفتوح الآن"),
+        ("next", "التالي"),
+    ]
+    for english, arabic in translations:
+        text = re.sub(re.escape(english), arabic, text, flags=re.I)
+
+    text = re.sub(r"\\s+", " ", text).strip()
+    if not text:
+        text = "تم رصد تنبيه حدث جديد من المصدر."
+    if not text.startswith(("📢", "🚨", "✅", "🌊", "🦋", "⛏️", "🚪", "🛗", "☄️", "🌌", "🛒")):
+        text = "📢 تنبيه حدث جديد\\n\\n" + text
+    text += "\\n\\nالمصدر: عبد الله الحربي"
+    return text
+
+
+def forward_discord_alert(text, images, is_egg_alert=False):
     if not subscribers:
-        log.warning("Egg alert received but there are no Telegram subscribers.")
+        log.warning("Discord alert received but there are no Telegram subscribers.")
         return 0
 
-    message = format_discord_egg_alert(text)
+    message = (
+        format_discord_egg_alert(text)
+        if is_egg_alert
+        else format_discord_event_alert(text)
+    )
     sent = 0
     for chat_id in list(subscribers):
         if send_text(chat_id, message):
             sent += 1
         for image_url in images:
-            send_photo(chat_id, image_url, "🖼️ صورة البيضة من المصدر")
+            caption = "🖼️ صورة البيضة من المصدر" if is_egg_alert else "🖼️ صورة الحدث من المصدر"
+            send_photo(chat_id, image_url, caption)
     return sent
 
 
@@ -1080,18 +1151,24 @@ def start_discord_bridge():
             return
 
         text, images = extract_discord_alert(message)
-        if not text or not looks_like_egg_alert(text):
+        if not text and not images:
             return
 
+        is_egg_alert = looks_like_egg_alert(text)
+        alert_type = "egg" if is_egg_alert else "event"
         log.info(
-            "Discord egg alert received: message_id=%s author=%s images=%s",
+            "Discord %s alert received: message_id=%s author=%s images=%s",
+            alert_type,
             message_id,
             message.author,
             len(images),
         )
 
+        # The configured Discord channel is an alerts channel: forward both egg alerts and event alerts.
         # Telegram HTTP calls run off the Discord event loop to keep the Gateway listener responsive.
-        await __import__("asyncio").to_thread(forward_discord_alert, text, images)
+        await __import__("asyncio").to_thread(
+            forward_discord_alert, text, images, is_egg_alert
+        )
         discord_seen.add(message_id)
         save_discord_seen()
 
