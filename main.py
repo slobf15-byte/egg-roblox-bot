@@ -63,15 +63,15 @@ MAX_SEEN_OCTOPUS = 1000
 MAX_SENT_EVENT_SLOTS = 500
 
 RARITY_TERMS = {
-    "secret": ("secret", "سري", "سرية"),
-    "eternal": ("eternal", "أبدي", "أبدية"),
-    "divine": ("divine", "إلهي", "إلهية"),
+    "secret": ("secret", "سري", "سرية", "سكرت"),
+    "eternal": ("eternal", "أبدي", "أبدية", "إترنال", "اترنال"),
+    "divine": ("divine", "إلهي", "إلهية", "ديفاين"),
 }
 
 RARITY_AR = {
-    "secret": "سري",
-    "eternal": "أبدي",
-    "divine": "إلهي",
+    "secret": "سكرت",
+    "eternal": "إترنال",
+    "divine": "ديفاين",
 }
 
 BIOME_AR = {
@@ -925,7 +925,7 @@ def looks_like_egg_alert(text):
     low = text.lower()
     rarity = any(word in low for word in (
         "secret", "eternal", "divine", "mythic", "legendary",
-        "سري", "أبدي", "إلهي"
+        "سري", "أبدي", "إلهي", "سكرت", "إترنال", "اترنال", "ديفاين"
     ))
     egg_context = any(word in low for word in (
         "egg", "spawn", "hatched", "rare", "pet", "biome",
@@ -1020,12 +1020,12 @@ def format_discord_egg_alert(raw_text):
             pass
 
     low = text.lower()
-    if "eternal" in low:
-        heading = "💎 ظهور بيضة أبدية"
-    elif "secret" in low:
-        heading = "🔒 ظهور بيضة سرية"
-    elif "divine" in low:
-        heading = "✨ ظهور بيضة إلهية"
+    if any(term in low for term in RARITY_TERMS["eternal"]):
+        heading = "💎 ظهور بيضة إترنال"
+    elif any(term in low for term in RARITY_TERMS["secret"]):
+        heading = "🔒 ظهور بيضة سكرت"
+    elif any(term in low for term in RARITY_TERMS["divine"]):
+        heading = "✨ ظهور بيضة ديفاين"
     else:
         heading = "🥚 ظهور بيضة نادرة"
 
