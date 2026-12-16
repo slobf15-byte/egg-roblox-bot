@@ -1117,7 +1117,7 @@ def format_discord_event_alert(raw_text):
         ("Lake Flooding", "فيضان البحيرة"),
         ("Lake Flood", "فيضان البحيرة"),
         ("Tidal Surge", "موجة المد"),
-        ("Slick Rick", "سليك ريك"),
+        ("Slick Rick", "💰🤑 سليك ريك – البائع وصل!"),
         ("Skyfall", "سقوط السماء"),
         ("Event Started", "بدأ الحدث"),
         ("Event Ended", "انتهى الحدث"),
