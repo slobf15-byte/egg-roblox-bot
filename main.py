@@ -368,17 +368,17 @@ def send_photo(chat_id, image_url, caption, small_square=False):
     if not image_url:
         return send_text(chat_id, caption)
     try:
-        # توحيد جميع الصور المرسلة إلى تيليجرام: 64×64 مع ضغط الجودة.
+        # تصغير جميع الصور المرسلة إلى تيليجرام إلى 32×32 مع ضغط قوي.
         image_response = session.get(image_url, timeout=10)
         image_response.raise_for_status()
         with Image.open(BytesIO(image_response.content)) as original:
             image = ImageOps.fit(
                 original.convert("RGB"),
-                (64, 64),
+                (32, 32),
                 method=Image.Resampling.LANCZOS,
             )
             buffer = BytesIO()
-            image.save(buffer, format="JPEG", quality=45, optimize=True)
+            image.save(buffer, format="JPEG", quality=25, optimize=True)
             buffer.seek(0)
 
         response = session.post(
