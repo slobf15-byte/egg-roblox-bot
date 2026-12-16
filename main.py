@@ -397,6 +397,123 @@ def send_photo(chat_id, image_url, caption, small_square=False):
         return send_text(chat_id, caption)
 
 
+def _card_arabic(text):
+    try:
+        import arabic_reshaper
+        from bidi.algorithm import get_display
+        return get_display(arabic_reshaper.reshape(str(text)))
+    except Exception:
+        return str(text)
+
+
+def create_pet_info_card(details):
+    """Create one Telegram image containing a small pet thumbnail beside its details."""
+    width, height = 820, 430
+    card = Image.new("RGB", (width, height), "#111827")
+    draw = __import__("PIL.ImageDraw", fromlist=["ImageDraw"]).Draw(card)
+
+    font = None
+    for font_path in (
+        "DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
+    ):
+        try:
+            font = ImageFont.truetype(font_path, 27)
+            break
+        except OSError:
+            continue
+    if font is None:
+        font = ImageFont.load_default()
+
+    draw.rounded_rectangle((12, 12, width - 12, height - 12), radius=26,
+                           fill="#1f2937", outline="#374151", width=3)
+    title_font = ImageFont.truetype(font.path, 34) if getattr(font, "path", None) else font
+    draw.text((width - 42, 52), _card_arabic("🐙 ظهور الأخطبوط"),
+              font=title_font, fill="#f9fafb", anchor="ra")
+
+    # صورة الحيوان صغيرة على يسار بطاقة المعلومات.
+    thumb_box = (48, 150, 190, 292)
+    draw.rounded_rectangle(thumb_box, radius=18, fill="#374151")
+    pet_url = details.get("pet_image")
+    if pet_url:
+        try:
+            response = session.get(pet_url, timeout=8)
+            response.raise_for_status()
+            with Image.open(BytesIO(response.content)) as original:
+                thumb = ImageOps.fit(original.convert("RGB"), (112, 112),
+                                     method=Image.Resampling.LANCZOS)
+                card.paste(thumb, (64, 165))
+        except Exception as exc:
+            log.warning("تعذر تحميل صورة الحيوان للبطاقة: %s", exc)
+
+    rows = [
+        ("🐾 اسم الحيوان", details.get("name", "غير متوفر")),
+        ("💎 الندرة", details.get("rarity", "غير متوفرة")),
+        ("📍 المنطقة", details.get("biome", "غير متوفرة")),
+        ("⚡ سرعة المنطقة", details.get("speed", "غير متوفرة")),
+        ("🥚 سعر البيضة", details.get("egg_price", "غير متوفر")),
+        ("🕒 وقت البلاغ", details.get("spawned", "غير متوفر")),
+    ]
+    y = 112
+    for label, value in rows:
+        line = f"{label}: {value}"
+        draw.text((width - 42, y), _card_arabic(line), font=font,
+                  fill="#e5e7eb", anchor="ra")
+        y += 48
+
+    draw.text((width - 42, height - 38), _card_arabic("المصدر: سجل البيوض"),
+              font=font, fill="#9ca3af", anchor="ra")
+    output = BytesIO()
+    card.save(output, format="JPEG", quality=78, optimize=True)
+    output.seek(0)
+    return output
+
+
+def broadcast_pet_card(details):
+    successes = 0
+    failed = []
+    targets = notification_targets()
+    if not targets:
+        log.error("لا توجد وجهة Telegram محددة لإرسال تنبيهات الحيوانات.")
+        return successes, failed
+
+    try:
+        image_buffer = create_pet_info_card(details)
+    except Exception:
+        log.exception("تعذر إنشاء بطاقة معلومات الحيوان")
+        image_buffer = None
+
+    for chat_id in targets:
+        try:
+            if image_buffer is None:
+                ok = send_text(chat_id, "🐙 ظهور الأخطبوط!\n" +
+                               f"🐾 اسم الحيوان: {details.get('name', 'غير متوفر')}")
+            else:
+                image_buffer.seek(0)
+                response = session.post(
+                    f"{TELEGRAM_API}/sendPhoto",
+                    data={"chat_id": chat_id},
+                    files={"photo": ("pet-info.jpg", image_buffer, "image/jpeg")},
+                    timeout=15,
+                )
+                response.raise_for_status()
+                result = response.json()
+                if not result.get("ok"):
+                    raise RuntimeError(f"Telegram API error: {result}")
+                ok = True
+            if ok:
+                successes += 1
+            else:
+                failed.append(chat_id)
+        except Exception as exc:
+            log.warning("تعذر إرسال بطاقة الحيوان إلى %s: %s", chat_id, exc)
+            failed.append(chat_id)
+            send_text(chat_id, "🐙 ظهور الأخطبوط!\n" +
+                      f"🐾 اسم الحيوان: {details.get('name', 'غير متوفر')}")
+    return successes, failed
+
+
 def notification_targets():
     """القناة هي الوجهة الأساسية؛ المشتركون الحاليون يستمرون باستقبال التنبيهات أيضاً."""
     targets = []
@@ -695,18 +812,9 @@ def make_egg_message(pet, details):
 
 
 def send_octopus_alert(pet, details):
-    message = (
-        "🐙 ظهور الأخطبوط في سجل الحيوانات!\n\n"
-        f"🐾 اسم الحيوان: {details['name']}\n"
-        f"💎 الندرة: {details['rarity']}\n"
-        f"📍 المنطقة: {details['biome']}\n"
-        f"⚡ سرعة المنطقة: {details['speed']}\n"
-        f"🥚 سعر البيضة: {details['egg_price']}\n"
-        f"🕒 وقت البلاغ: {pet.get('spawned', 'غير متوفر')}\n\n"
-        "🌐 المصدر: سجل البيوض"
-    )
-    # أرسل صورة الحيوان مع معلوماته في رسالة واحدة (الصورة تظهر أعلى الوصف). لا ترسل صورة البيضة بشكل منفصل.
-    return broadcast(message, details["pet_image"])
+    details["spawned"] = pet.get("spawned", "غير متوفر")
+    # بطاقة واحدة: صورة الحيوان المصغرة بجانب معلوماته، بدلاً من صورة كبيرة فوق النص.
+    return broadcast_pet_card(details)
 
 
 # =========================================================
