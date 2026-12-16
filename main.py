@@ -705,7 +705,8 @@ def send_octopus_alert(pet, details):
         f"🕒 وقت البلاغ: {pet.get('spawned', 'غير متوفر')}\n\n"
         "🌐 المصدر: سجل البيوض"
     )
-    return broadcast_two_photos(message, details["egg_image"], details["pet_image"])
+    # أرسل صورة الحيوان مع معلوماته في رسالة واحدة (الصورة تظهر أعلى الوصف). لا ترسل صورة البيضة بشكل منفصل.
+    return broadcast(message, details["pet_image"])
 
 
 # =========================================================
