@@ -1028,10 +1028,10 @@ def format_discord_egg_alert(raw_text):
 def format_discord_event_alert(raw_text):
     """Translate Discord event announcements to a consistent Arabic Telegram message."""
     text = raw_text or ""
-    text = re.sub(r"<a?:[A-Za-z0-9_]+:\\d+>", " ", text)
-    text = re.sub(r"\\[([^\\]]+)\\]\\((https?://[^)]+)\\)", r"\\1 - \\2", text)
+    text = re.sub(r"<a?:[A-Za-z0-9_]+:\d+>", " ", text)
+    text = re.sub(r"\[([^\]]+)\]\((https?://[^)]+)\)", r"\1 - \2", text)
     text = text.replace("**", " ").replace("__", " ").replace(chr(96), " ")
-    text = re.sub(r"https?://discord\\.com/channels/\\S+", " ", text)
+    text = re.sub(r"https?://discord\.com/channels/\S+", " ", text)
 
     translations = [
         ("Alien Tidal Surge", "موجة المد الفضائية"),
@@ -1080,12 +1080,12 @@ def format_discord_event_alert(raw_text):
     for english, arabic in translations:
         text = re.sub(re.escape(english), arabic, text, flags=re.I)
 
-    text = re.sub(r"\\s+", " ", text).strip()
+    text = re.sub(r"\s+", " ", text).strip()
     if not text:
         text = "تم رصد تنبيه حدث جديد من المصدر."
     if not text.startswith(("📢", "🚨", "✅", "🌊", "🦋", "⛏️", "🚪", "🛗", "☄️", "🌌", "🛒")):
-        text = "📢 تنبيه حدث جديد\\n\\n" + text
-    text += "\\n\\nالمصدر: عبد الله الحربي"
+        text = "📢 تنبيه حدث جديد\n\n" + text
+    text += "\n\nالمصدر: عبد الله الحربي"
     return text
 
 def forward_discord_alert(text, images, is_egg_alert=False):
