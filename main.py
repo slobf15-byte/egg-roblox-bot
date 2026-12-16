@@ -1,17 +1,18 @@
-
 import os
+import re
 import json
 import time
-import re
+import hashlib
 from datetime import datetime, timezone
 from urllib.parse import urljoin
 
 import requests
 from bs4 import BeautifulSoup
 
-# =====================================================
-# EGGSLOB BOT - RARE EGGS + GAME EVENT TIMERS
-# =====================================================
+# =========================================================
+# EGGSLOB BOT
+# Rare eggs + event reminders + event status checks
+# =========================================================
 
 TOKEN = (
     os.getenv("BOT_TOKEN")
@@ -23,43 +24,66 @@ if not TOKEN:
     raise RuntimeError("BOT_TOKEN is missing")
 
 if TOKEN.startswith(("https://", "http://", "t.me/")):
-    raise RuntimeError("Invalid Telegram Bot Token")
+    raise RuntimeError("ضع توكن BotFather في BOT_TOKEN وليس رابط البوت")
 
 TELEGRAM_API = f"https://api.telegram.org/bot{TOKEN}"
 
 BASE_URL = "https://stealegg.com"
-HISTORY_URL = f"{BASE_URL}/api/live-history.php?lang=en"
-LIVE_URL = f"{BASE_URL}/en/live/"
+HISTORY_URL = os.getenv(
+    "LIVE_HISTORY_URL",
+    f"{BASE_URL}/api/live-history.php?lang=en"
+)
+LIVE_PAGE_URL = f"{BASE_URL}/en/live/"
 
 EGG_CHECK_INTERVAL = 60
-EVENT_CHECK_INTERVAL = 10
+EVENT_CHECK_INTERVAL = 30
 COMMAND_POLL_TIMEOUT = 20
 
 SUBSCRIBERS_FILE = "subscribers.json"
-STATE_FILE = "egg_state.json"
+EGG_STATE_FILE = "egg_state.json"
 EVENT_STATE_FILE = "event_state.json"
 
 RARE_TYPES = {"secret", "eternal", "divine"}
 
 session = requests.Session()
 session.headers.update({
-    "User-Agent": (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-        "AppleWebKit/537.36 Chrome/131.0 Safari/537.36"
-    ),
+    "User-Agent": "Mozilla/5.0 EggslobBot/3.0",
     "Accept": "application/json,text/html,*/*",
-    "Referer": LIVE_URL,
 })
 
 subscribers = set()
-state = {"seen": [], "initialized": False}
-event_state = {"sent_slots": []}
+egg_state = {"seen": [], "initialized": False}
+event_state = {"sent_slots": [], "live_events": {}}
 offset = 0
 
+# =========================================================
+# BIOME SPEED REQUIREMENTS
+# قيم السرعة المتداولة للمناطق، وليست ضماناً لحمل البيضة
+# =========================================================
 
-# =====================================================
+BIOME_SPEEDS = {
+    "forest": "0",
+    "lake": "900",
+    "desert": "10K",
+    "jungle": "40K",
+    "snow": "170K",
+    "volcano": "700K",
+    "abyss ocean": "2.5M",
+    "prehistoric": "18M",
+    "stormlands": "150M",
+    "cosmic": "700M",
+    "cherry blossom": "2.5B",
+    "titan temple": "7B",
+    "angels & demons": "20B",
+    "enchanted forest": "50B",
+    "alien planet": "150B",
+    "tundra": "300B",
+}
+
+
+# =========================================================
 # STORAGE
-# =====================================================
+# =========================================================
 
 def load_json(filename, default):
     try:
@@ -71,75 +95,68 @@ def load_json(filename, default):
 
 def save_json(filename, data):
     temp = filename + ".tmp"
-
     with open(temp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
-
     os.replace(temp, filename)
 
 
 def load_storage():
-    global subscribers, state, event_state
+    global subscribers, egg_state, event_state
 
     subscribers = set(
         str(x) for x in load_json(SUBSCRIBERS_FILE, [])
     )
 
-    state = load_json(
-        STATE_FILE,
+    egg_state = load_json(
+        EGG_STATE_FILE,
         {"seen": [], "initialized": False}
     )
 
     event_state = load_json(
         EVENT_STATE_FILE,
-        {"sent_slots": []}
+        {"sent_slots": [], "live_events": {}}
     )
 
-    if not isinstance(state, dict):
-        state = {"seen": [], "initialized": False}
 
-    if not isinstance(event_state, dict):
-        event_state = {"sent_slots": []}
-
-
-# =====================================================
+# =========================================================
 # TELEGRAM
-# =====================================================
+# =========================================================
 
 def telegram_call(method, params=None, data=None, timeout=30):
     response = session.post(
         f"{TELEGRAM_API}/{method}",
         params=params,
         data=data,
-        timeout=timeout
+        timeout=timeout,
     )
-
     response.raise_for_status()
+
     result = response.json()
 
     if not result.get("ok"):
-        raise RuntimeError(
-            f"Telegram {method} error: {result}"
-        )
+        raise RuntimeError(f"Telegram error: {result}")
 
     return result.get("result")
 
 
 def send_text(chat_id, message):
     try:
+        # Telegram text limit safety
+        if len(message) > 4000:
+            message = message[:3900] + "\n\nتم اختصار الرسالة."
+
         telegram_call(
             "sendMessage",
             data={
                 "chat_id": chat_id,
                 "text": message,
-                "disable_web_page_preview": True
+                "disable_web_page_preview": True,
             },
-            timeout=25
         )
         return True
 
     except Exception as error:
-        print("Telegram message error:", error)
+        print("sendMessage error:", error)
         return False
 
 
@@ -153,532 +170,469 @@ def send_photo(chat_id, image_url, caption):
             data={
                 "chat_id": chat_id,
                 "photo": image_url,
-                "caption": caption
+                "caption": caption[:1000],
             },
-            timeout=35
+            timeout=35,
         )
         return True
 
     except Exception as error:
-        print("Telegram photo error:", error)
+        print("sendPhoto error:", error)
         return send_text(chat_id, caption)
 
 
 def broadcast(message, image_url=None):
-    if not subscribers:
-        print("No subscribers to notify")
-        return True
-
-    success = True
-
     for chat_id in list(subscribers):
         if image_url:
-            sent = send_photo(chat_id, image_url, message)
+            send_photo(chat_id, image_url, message)
         else:
-            sent = send_text(chat_id, message)
-
-        if not sent:
-            success = False
-
-        time.sleep(0.1)
-
-    return success
+            send_text(chat_id, message)
 
 
-# =====================================================
-# WEBSITE REQUESTS
-# =====================================================
+def broadcast_two_photos(message, egg_image, pet_image):
+    for chat_id in list(subscribers):
+        if egg_image:
+            send_photo(
+                chat_id,
+                egg_image,
+                "🥚 صورة البيضة من المصدر\n" + message
+            )
+
+        if pet_image:
+            send_photo(
+                chat_id,
+                pet_image,
+                "🐾 صورة الحيوان من المصدر"
+            )
+
+        if not egg_image and not pet_image:
+            send_text(chat_id, message)
+
+
+# =========================================================
+# WEBSITE HELPERS
+# =========================================================
 
 def fetch_response(url):
-    response = session.get(url, timeout=30)
+    response = session.get(url, timeout=25)
     response.raise_for_status()
-
-    if not response.text.strip():
-        raise ValueError("Website returned an empty response")
-
     return response
 
 
 def fetch_soup(url):
-    response = fetch_response(url)
-    return BeautifulSoup(response.text, "html.parser")
+    return BeautifulSoup(
+        fetch_response(url).text,
+        "html.parser"
+    )
 
 
 def clean_text(value):
     if value is None:
         return ""
 
-    if isinstance(value, (dict, list)):
-        return ""
-
-    return str(value).strip()
+    return re.sub(r"\s+", " ", str(value)).strip()
 
 
-def normalize_key(value):
-    return re.sub(
-        r"[^a-z0-9]",
-        "",
-        str(value).lower()
-    )
-
-
-# =====================================================
-# HISTORY DATA PARSER
-# =====================================================
-
-def get_field(record, possible_names):
-    if not isinstance(record, dict):
+def first_value(data, names):
+    if not isinstance(data, dict):
         return None
 
-    normalized = {
-        normalize_key(key): value
-        for key, value in record.items()
+    lowered = {
+        str(k).lower(): v
+        for k, v in data.items()
     }
 
-    for name in possible_names:
-        value = normalized.get(normalize_key(name))
-
+    for name in names:
+        value = lowered.get(name.lower())
         if value not in (None, ""):
             return value
 
     return None
 
 
-def normalize_record(record):
-    if not isinstance(record, dict):
-        return None
+# =========================================================
+# RARE EGG HISTORY
+# =========================================================
 
-    name = get_field(
-        record,
-        ["name", "pet", "pet_name", "animal", "title"]
-    )
-
-    spawned = get_field(
-        record,
-        [
-            "spawned", "time", "timestamp", "created_at",
-            "seen_at", "date", "reported_at"
-        ]
-    )
-
-    rarity = get_field(
-        record,
-        ["rarity", "tier", "type", "egg_rarity"]
-    )
-
-    image = get_field(
-        record,
-        [
-            "image", "image_url", "img", "thumbnail",
-            "photo", "pet_image", "icon"
-        ]
-    )
-
-    url = get_field(
-        record,
-        ["url", "link", "pet_url", "page_url"]
-    )
-
-    value = get_field(
-        record,
-        ["value", "income", "base_income", "reported_base_income"]
-    )
-
-    speed = get_field(
-        record,
-        ["speed", "required_speed", "min_speed"]
-    )
-
-    if isinstance(name, dict):
-        name = (
-            name.get("name")
-            or name.get("title")
-        )
-
-    if not name:
-        return None
-
-    name = clean_text(name)
-
-    if not spawned:
-        spawned = get_field(
-            record,
-            ["id", "spawn_id", "uuid"]
-        )
-
-    if not spawned:
-        return None
-
-    return {
-        "name": name,
-        "spawned": clean_text(spawned),
-        "rarity": clean_text(rarity),
-        "image": clean_text(image),
-        "url": clean_text(url),
-        "value": clean_text(value),
-        "speed": clean_text(speed)
-    }
-
-
-def extract_json_records(data):
-    found = []
-
+def normalize_json_records(data):
     if isinstance(data, list):
-        for item in data:
-            if isinstance(item, dict):
-                record = normalize_record(item)
+        return data
 
-                if record:
-                    found.append(record)
-                else:
-                    found.extend(extract_json_records(item))
+    if isinstance(data, dict):
+        for key in ("records", "data", "history", "spawns", "results"):
+            value = data.get(key)
 
-    elif isinstance(data, dict):
-        record = normalize_record(data)
+            if isinstance(value, list):
+                return value
 
-        if record:
-            found.append(record)
-        else:
-            for value in data.values():
-                if isinstance(value, (list, dict)):
-                    found.extend(extract_json_records(value))
+            if isinstance(value, dict):
+                for nested in ("records", "items", "results"):
+                    if isinstance(value.get(nested), list):
+                        return value[nested]
 
-    return found
+    return []
+
+
+def parse_json_history(data):
+    records = []
+
+    for item in normalize_json_records(data):
+        if not isinstance(item, dict):
+            continue
+
+        name = first_value(
+            item,
+            ["pet", "name", "animal", "pet_name", "title"]
+        )
+
+        if not name:
+            continue
+
+        records.append({
+            "name": clean_text(name),
+            "spawned": clean_text(first_value(
+                item,
+                ["spawned", "time", "created_at", "timestamp", "date"]
+            ) or "وقت غير متوفر"),
+            "url": first_value(
+                item,
+                ["url", "link", "pet_url", "page"]
+            ),
+            "egg_image": first_value(
+                item,
+                ["egg_image", "eggImage", "egg_img"]
+            ),
+            "pet_image": first_value(
+                item,
+                ["pet_image", "petImage", "image", "image_url"]
+            ),
+            "rarity": first_value(item, ["rarity", "tier"]),
+            "biome": first_value(
+                item,
+                ["biome", "zone", "region", "area"]
+            ),
+            "egg_price": first_value(
+                item,
+                ["egg_price", "eggPrice", "price", "cost"]
+            ),
+        })
+
+    return records
 
 
 def parse_html_history(html):
     soup = BeautifulSoup(html, "html.parser")
     records = []
 
-    for table in soup.find_all("table"):
-        rows = table.find_all("tr")
+    for row in soup.find_all("tr"):
+        cells = row.find_all(["td", "th"])
 
-        headers = []
+        if len(cells) < 2:
+            continue
 
-        for cell in rows[0].find_all(["th", "td"]) if rows else []:
-            headers.append(normalize_key(
-                cell.get_text(" ", strip=True)
-            ))
+        name = clean_text(cells[0].get_text(" ", strip=True))
+        spawned = clean_text(cells[1].get_text(" ", strip=True))
 
-        for row in rows[1:]:
-            cells = row.find_all(["td", "th"])
+        if not name or name.lower() in {
+            "egg", "pet", "name", "animal"
+        }:
+            continue
 
-            if not cells:
+        link = cells[0].find("a", href=True)
+        pet_url = (
+            urljoin(BASE_URL, link["href"])
+            if link else None
+        )
+
+        egg_image = None
+        pet_image = None
+
+        for img in row.find_all("img"):
+            src = img.get("src") or img.get("data-src")
+            if not src:
                 continue
 
-            values = [
-                cell.get_text(" ", strip=True)
-                for cell in cells
-            ]
+            src = urljoin(BASE_URL, src)
+            alt = clean_text(img.get("alt", "")).lower()
 
-            if headers and len(headers) == len(values):
-                raw = dict(zip(headers, values))
-                link = cells[0].find("a", href=True)
+            if "egg" in alt:
+                egg_image = src
+            else:
+                pet_image = pet_image or src
 
-                if link:
-                    raw["url"] = link["href"]
-
-                image = row.find("img", src=True)
-
-                if image:
-                    raw["image"] = image["src"]
-
-                record = normalize_record(raw)
-
-                if record:
-                    records.append(record)
+        records.append({
+            "name": name,
+            "spawned": spawned or "وقت غير متوفر",
+            "url": pet_url,
+            "egg_image": egg_image,
+            "pet_image": pet_image,
+            "rarity": None,
+            "biome": None,
+            "egg_price": None,
+        })
 
     return records
 
 
 def get_history():
-    print("Checking rare egg history...")
-
     response = fetch_response(HISTORY_URL)
 
-    records = []
-
-    # Try JSON first
     try:
         data = response.json()
-        records = extract_json_records(data)
+        records = parse_json_history(data)
 
-        print("History JSON response received")
+        if records:
+            print("JSON history records:", len(records))
+            return records
 
-    except (ValueError, json.JSONDecodeError):
-        print("History response is not JSON")
+    except ValueError:
+        pass
 
-    # HTML fallback
-    if not records:
-        records = parse_html_history(response.text)
+    records = parse_html_history(response.text)
 
-    # Try live page if API has no usable records
-    if not records:
-        print("Trying live page fallback...")
+    if records:
+        print("HTML history records:", len(records))
+        return records
 
-        live_response = fetch_response(LIVE_URL)
+    # Try live page as a secondary fallback
+    try:
+        soup = fetch_soup(LIVE_PAGE_URL)
+        records = parse_html_history(str(soup))
 
-        records = parse_html_history(
-            live_response.text
-        )
+        print("Live page fallback records:", len(records))
+        return records
 
-        # Read JSON embedded inside page scripts
-        live_soup = BeautifulSoup(
-            live_response.text,
-            "html.parser"
-        )
+    except Exception as error:
+        print("Live page fallback error:", error)
 
-        for script in live_soup.find_all("script"):
-            content = script.string or script.get_text()
-
-            if not content:
-                continue
-
-            content = content.strip()
-
-            if not content.startswith(("{", "[")):
-                continue
-
-            try:
-                data = json.loads(content)
-                records.extend(extract_json_records(data))
-            except (ValueError, TypeError):
-                continue
-
-    # Remove duplicates
-    unique = {}
-    for record in records:
-        record_id = make_pet_id(record)
-        unique[record_id] = record
-
-    records = list(unique.values())
-
-    print("History records found:", len(records))
-
-    if not records:
-        print(
-            "WARNING: No history records. "
-            "Source may be unavailable or format changed."
-        )
-
-    return records
+    return []
 
 
-# =====================================================
-# PET DETAILS AND IMAGES
-# =====================================================
+# =========================================================
+# PET DETAILS
+# =========================================================
 
-def absolute_url(url, base=BASE_URL):
-    if not url:
-        return None
+def find_biome_speed(biome):
+    if not biome:
+        return "غير متوفر في المصدر"
 
-    url = str(url).strip()
+    key = clean_text(biome).lower()
 
-    if url.startswith("//"):
-        return "https:" + url
+    for name, speed in BIOME_SPEEDS.items():
+        if name in key:
+            return speed
 
-    if url.startswith(("http://", "https://")):
-        return url
-
-    return urljoin(base + "/", url)
+    return "غير متوفر في المصدر"
 
 
 def get_pet_details(pet):
     details = {
         "name": pet["name"],
-        "rarity": pet.get("rarity") or "غير متوفرة",
-        "value": pet.get("value") or "غير متوفر",
-        "speed": pet.get("speed") or "غير متوفرة بالمصدر",
-        "image": absolute_url(pet.get("image")),
+        "rarity": clean_text(pet.get("rarity")) or "غير متوفرة",
+        "biome": clean_text(pet.get("biome")) or "غير متوفرة",
+        "speed": "غير متوفر في المصدر",
+        "egg_price": clean_text(pet.get("egg_price")) or "غير متوفر في المصدر",
+        "pet_image": pet.get("pet_image"),
+        "egg_image": pet.get("egg_image"),
+        "pet_income": "غير متوفر",
     }
 
-    pet_url = absolute_url(pet.get("url"))
+    if pet.get("url"):
+        try:
+            page_url = urljoin(BASE_URL, pet["url"])
+            soup = fetch_soup(page_url)
 
-    if not pet_url:
-        return details
+            # Pet image
+            if not details["pet_image"]:
+                image_tag = (
+                    soup.find("meta", property="og:image")
+                    or soup.find("meta", attrs={
+                        "name": "twitter:image"
+                    })
+                )
 
-    try:
-        soup = fetch_soup(pet_url)
+                if image_tag and image_tag.get("content"):
+                    details["pet_image"] = urljoin(
+                        page_url,
+                        image_tag["content"]
+                    )
 
-        # Original website image
-        image_tag = (
-            soup.find("meta", property="og:image")
-            or soup.find("meta", attrs={
-                "name": "twitter:image"
-            })
-        )
+            page_text = soup.get_text(" ", strip=True)
 
-        if image_tag and image_tag.get("content"):
-            details["image"] = absolute_url(
-                image_tag["content"],
-                pet_url
+            # Rarity
+            if details["rarity"] == "غير متوفرة":
+                match = re.search(
+                    r"\b(Secret|Eternal|Divine)\b",
+                    page_text,
+                    re.I
+                )
+                if match:
+                    details["rarity"] = match.group(1).title()
+
+            # Biome
+            if details["biome"] == "غير متوفرة":
+                for biome in BIOME_SPEEDS:
+                    if re.search(
+                        r"\b" + re.escape(biome) + r"\b",
+                        page_text,
+                        re.I
+                    ):
+                        details["biome"] = biome.title()
+                        break
+
+            # Income is NOT egg price
+            income = re.search(
+                r"(?:base income|income)\s*[:\-]?\s*"
+                r"(\$[\d.,]+\s*[KMBT]?/s)",
+                page_text,
+                re.I
             )
 
-        page_text = soup.get_text(" ", strip=True)
+            if income:
+                details["pet_income"] = income.group(1)
 
-        # Rarity
-        rarity_match = re.search(
-            r"\b(Secret|Eternal|Divine)\b",
-            page_text,
-            re.IGNORECASE
-        )
+            # Only accept a clearly labeled egg price
+            price = re.search(
+                r"(?:egg price|price of egg|egg cost|cost to buy egg)"
+                r"\s*[:\-]?\s*(\$[\d.,]+\s*[KMBT]?)",
+                page_text,
+                re.I
+            )
 
-        if rarity_match:
-            details["rarity"] = rarity_match.group(1).title()
+            if price:
+                details["egg_price"] = price.group(1)
 
-        # Income
-        income_match = re.search(
-            r"(?:Reported\s+base\s+income|Base\s+income|Income)"
-            r"\s*[:\-]?\s*(\$[\d.,]+\s*[KMBT]?/s)",
-            page_text,
-            re.IGNORECASE
-        )
+        except Exception as error:
+            print("Pet details error:", pet["name"], error)
 
-        if income_match:
-            details["value"] = income_match.group(1)
-
-        # Required speed
-        speed_match = re.search(
-            r"(?:Required\s+)?Speed\s*[:\-]?\s*"
-            r"([\d.,]+\s*[KMBT]?)",
-            page_text,
-            re.IGNORECASE
-        )
-
-        if speed_match:
-            details["speed"] = speed_match.group(1).strip()
-
-    except requests.RequestException as error:
-        print("Pet page error:", pet["name"], error)
-
-    print(
-        "Pet details:",
-        details["name"],
-        details["rarity"],
-        details["value"]
-    )
+    details["speed"] = find_biome_speed(details["biome"])
 
     return details
 
 
-def make_pet_id(record):
-    return (
-        str(record["name"]).strip()
-        + "|"
-        + str(record["spawned"]).strip()
-    )
+def record_id(record):
+    raw = "|".join([
+        clean_text(record.get("name")),
+        clean_text(record.get("spawned")),
+        clean_text(record.get("url")),
+    ])
+
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
-def make_egg_caption(pet, details):
+def make_egg_message(pet, details):
     return (
-        "🥚 ظهور حيوان نادر جديد!\n\n"
-        f"🐾 الحيوان: {pet['name']}\n"
+        "🚨 ظهور بيضة نادرة في سجل البلاغات!\n\n"
+        f"🐾 اسم الحيوان: {details['name']}\n"
         f"💎 الندرة: {details['rarity']}\n"
-        f"💰 القيمة: {details['value']}\n"
-        f"⚡ السرعة المطلوبة: {details['speed']}\n"
-        f"🕒 وقت الظهور: {pet['spawned']} UTC\n\n"
+        f"📍 المنطقة: {details['biome']}\n"
+        f"⚡ سرعة المنطقة: {details['speed']}\n"
+        f"🥚 سعر البيضة: {details['egg_price']}\n"
+        f"💰 دخل الحيوان بعد الفقس: {details['pet_income']}\n"
+        f"🕒 وقت البلاغ: {pet.get('spawned', 'غير متوفر')}\n\n"
+        "⚠️ البلاغ قد يكون من سيرفر آخر وقد يصل متأخراً.\n"
         "🌐 المصدر: STEAL EGG"
     )
 
 
-# =====================================================
-# RARE EGG MONITOR
-# =====================================================
-
 def check_rare_eggs():
-    global state
+    global egg_state
 
     try:
         records = get_history()
 
         if not records:
-            print("History unavailable. Will retry later.")
+            print("No history records available")
             return
 
-        seen = set(state.get("seen", []))
+        seen = set(egg_state.get("seen", []))
+        current_ids = [record_id(x) for x in records]
 
-        if not state.get("initialized"):
-            state["seen"] = [
-                make_pet_id(record)
-                for record in records
-            ][-1000:]
+        # First run: save history silently
+        if not egg_state.get("initialized"):
+            egg_state["seen"] = current_ids[-1500:]
+            egg_state["initialized"] = True
+            save_json(EGG_STATE_FILE, egg_state)
 
-            state["initialized"] = True
-            save_json(STATE_FILE, state)
-
-            print(
-                "Initial history saved:",
-                len(records)
-            )
+            print("Initial history saved:", len(records))
             return
 
         new_records = [
-            record
-            for record in records
-            if make_pet_id(record) not in seen
+            record for record in records
+            if record_id(record) not in seen
         ]
 
-        print("New history records:", len(new_records))
-
-        processed = set(seen)
-
         for pet in reversed(new_records):
-            pet_id = make_pet_id(pet)
-
             details = get_pet_details(pet)
 
-            rarity = details["rarity"].lower().strip()
+            rarity = clean_text(details["rarity"]).lower()
 
             if rarity not in RARE_TYPES:
                 print(
-                    "Not confirmed rare:",
+                    "Skipped:",
                     pet["name"],
+                    "rarity:",
                     details["rarity"]
                 )
-
-                # Unknown rarity remains eligible for retry
-                if rarity not in ("غير متوفرة", ""):
-                    processed.add(pet_id)
-
                 continue
 
-            caption = make_egg_caption(pet, details)
+            message = make_egg_message(pet, details)
 
-            sent = broadcast(
-                caption,
-                details["image"]
+            broadcast_two_photos(
+                message,
+                details["egg_image"],
+                details["pet_image"]
             )
 
-            if sent:
-                processed.add(pet_id)
-
-                print(
-                    "RARE ALERT SENT:",
-                    pet["name"],
-                    rarity
-                )
-            else:
-                print(
-                    "Notification failed; "
-                    "will retry:",
-                    pet["name"]
-                )
-
+            print("Rare egg alert:", pet["name"])
             time.sleep(1)
 
-        state["seen"] = list(processed)[-1000:]
-        save_json(STATE_FILE, state)
+        egg_state["seen"] = list(
+            seen.union(current_ids)
+        )[-1500:]
 
-    except requests.RequestException as error:
-        print("History connection error:", error)
+        save_json(EGG_STATE_FILE, egg_state)
+
+        print("New history records:", len(new_records))
 
     except Exception as error:
-        print("Rare egg monitor error:", error)
+        print("Rare egg check failed:", error)
 
 
-# =====================================================
-# GAME EVENT TIMERS
-# =====================================================
+# =========================================================
+# EGG RESET TIMER
+# لا يتنبأ بظهور Divine؛ فقط يوضح موعد دورة التجدد
+# =========================================================
+
+def next_egg_reset():
+    now = datetime.now(timezone.utc)
+    minute = now.minute
+    second = now.second
+
+    next_minute = ((minute // 5) + 1) * 5
+
+    if next_minute >= 60:
+        next_time = now.replace(
+            minute=0, second=0, microsecond=0
+        )
+        from datetime import timedelta
+        next_time += timedelta(hours=1)
+    else:
+        next_time = now.replace(
+            minute=next_minute,
+            second=0,
+            microsecond=0
+        )
+
+    seconds_left = int((next_time - now).total_seconds())
+
+    return next_time, seconds_left
+
+
+# =========================================================
+# EVENT SCHEDULE REMINDERS
+# هذه مواعيد متداولة وليست تأكيداً من سيرفرك
+# =========================================================
 
 def utc_now():
     return datetime.now(timezone.utc)
@@ -686,44 +640,39 @@ def utc_now():
 
 def event_slots(now):
     events = []
-
     minute = now.minute
 
     if minute in (0, 30):
-
         events.append({
-            "key": f"mine-{now:%Y%m%d-%H%M}",
-            "title": "⛏️ Christmas Mines / المصعد",
+            "key": f"mines-{now:%Y%m%d-%H%M}",
+            "title": "⛏️ نافذة Christmas Mines / المصعد",
             "details": (
-                "بدأت نافذة المنجم المتوقعة الآن.\n"
-                "📍 Christmas Village – Flint Mine\n"
-                "⏱️ المدة المتداولة: نحو 5 دقائق\n"
-                "🕒 UTC"
-            )
+                "النافذة المتوقعة للمنجم بدأت.\n"
+                "📍 Christmas Mines\n"
+                "🕒 الموعد المتداول: :00 و :30\n"
+                "⏱️ المدة المتداولة نحو 5 دقائق."
+            ),
         })
 
         events.append({
             "key": f"skyfall-{now:%Y%m%d-%H%M}",
             "title": "☄️ Skyfall",
             "details": (
-                "بدأ موعد Skyfall المتوقع.\n"
+                "موعد Skyfall المتوقع بدأ.\n"
                 "📍 Stormlands\n"
-                "⏱️ المدة المتداولة: نحو 5 دقائق\n"
-                "🕒 UTC"
-            )
+                "🕒 عند :00 و :30 كل ساعة."
+            ),
         })
 
     if minute in (25, 55):
-
         events.append({
             "key": f"cosmic-{now:%Y%m%d-%H%M}",
             "title": "🌌 Cosmic Eclipse",
             "details": (
-                "بدأ موعد Cosmic Eclipse المتوقع.\n"
-                "📍 Alien Lagoon / Alien Planet\n"
-                "⏱️ المدة المتداولة: نحو 5 دقائق\n"
-                "🕒 UTC"
-            )
+                "موعد Cosmic Eclipse المتوقع بدأ.\n"
+                "📍 Alien Lagoon\n"
+                "🕒 عند :25 و :55 كل ساعة."
+            ),
         })
 
     return events
@@ -733,59 +682,196 @@ def check_event_timers():
     global event_state
 
     now = utc_now()
-
-    sent = set(
-        event_state.get("sent_slots", [])
-    )
+    sent = set(event_state.get("sent_slots", []))
 
     for event in event_slots(now):
-
         if event["key"] in sent:
             continue
 
         message = (
-            f'{event["title"]}\n\n'
-            f'{event["details"]}\n\n'
-            "⚠️ موعد متوقع حسب تقارير المجتمع، "
-            "وليس تأكيداً لبدء الحدث في سيرفرك."
+            f"{event['title']}\n\n"
+            f"{event['details']}\n\n"
+            "⚠️ تذكير بموعد متداول من المجتمع، "
+            "وليس تأكيداً أن الحدث بدأ في سيرفرك."
         )
 
-        success = broadcast(message)
+        broadcast(message)
+        sent.add(event["key"])
 
-        if success:
-            sent.add(event["key"])
-
-            print(
-                "Event alert sent:",
-                event["key"]
-            )
+        print("Scheduled reminder:", event["key"])
 
     event_state["sent_slots"] = list(sent)[-500:]
-
     save_json(EVENT_STATE_FILE, event_state)
 
 
+# =========================================================
+# LIVE EVENT STATUS
+# يفحص الصفحة بحثاً عن تأكيد نصي واضح فقط
+# =========================================================
+
+LIVE_EVENT_NAMES = {
+    "alien_tidal_surge": [
+        "Alien Tidal Surge",
+        "Tidal Surge",
+    ],
+    "lake_flood": [
+        "Lake Flood",
+        "Lake Flooding",
+        "Lake Flood Event",
+    ],
+    "butterfly_bloom": [
+        "Butterfly Bloom",
+    ],
+    "slick_rick": [
+        "Slick Rick",
+    ],
+}
+
+ACTIVE_WORDS = [
+    "active now",
+    "currently active",
+    "event is active",
+    "live now",
+    "started now",
+    "happening now",
+]
+
+INACTIVE_WORDS = [
+    "no live confirmation",
+    "not active",
+    "ended",
+    "inactive",
+]
+
+
+def detect_event_status(page_text, names):
+    text = page_text.lower()
+
+    for name in names:
+        position = text.find(name.lower())
+
+        if position < 0:
+            continue
+
+        section = text[
+            max(0, position - 100):
+            position + 500
+        ]
+
+        if any(word in section for word in INACTIVE_WORDS):
+            return "inactive"
+
+        if any(word in section for word in ACTIVE_WORDS):
+            return "active"
+
+    return "unknown"
+
+
+def check_live_events():
+    global event_state
+
+    try:
+        soup = fetch_soup(LIVE_PAGE_URL)
+        page_text = clean_text(soup.get_text(" ", strip=True))
+
+        old_events = event_state.get("live_events", {})
+
+        for event_key, names in LIVE_EVENT_NAMES.items():
+            status = detect_event_status(page_text, names)
+            previous = old_events.get(event_key, {})
+
+            old_status = previous.get("status", "unknown")
+
+            if status == "active" and old_status != "active":
+                started = utc_now().strftime("%Y-%m-%d %H:%M:%S UTC")
+
+                old_events[event_key] = {
+                    "status": "active",
+                    "started": started,
+                    "last_seen": started,
+                }
+
+                title = {
+                    "alien_tidal_surge": "🌊 Alien Tidal Surge",
+                    "lake_flood": "🌊 فيضان بحيرة Lake",
+                    "butterfly_bloom": "🦋 Butterfly Bloom",
+                    "slick_rick": "🛒 Slick Rick",
+                }.get(event_key, event_key)
+
+                broadcast(
+                    f"🚨 تم رصد إشارة نشاط للحدث!\n\n"
+                    f"{title}\n"
+                    f"🕒 أول رصد: {started}\n\n"
+                    "⚠️ هذا تأكيد نصي من صفحة المصدر، "
+                    "وليس اتصالاً مباشراً بسيرفرك."
+                )
+
+                print("Live event detected:", event_key)
+
+            elif status == "active":
+                old_events.setdefault(event_key, {})
+                old_events[event_key]["status"] = "active"
+                old_events[event_key]["last_seen"] = (
+                    utc_now().strftime("%Y-%m-%d %H:%M:%S UTC")
+                )
+
+            elif status == "inactive" and old_status == "active":
+                ended = utc_now().strftime("%Y-%m-%d %H:%M:%S UTC")
+
+                old_events[event_key]["status"] = "inactive"
+                old_events[event_key]["ended"] = ended
+
+                broadcast(
+                    f"✅ انتهت إشارة الحدث:\n"
+                    f"{event_key}\n"
+                    f"🕒 وقت آخر رصد: {ended}"
+                )
+
+        event_state["live_events"] = old_events
+        save_json(EVENT_STATE_FILE, event_state)
+
+    except Exception as error:
+        print("Live event check failed:", error)
+
+
+# =========================================================
+# EVENT HELP
+# =========================================================
+
 def events_help_text():
+    next_time, seconds_left = next_egg_reset()
+
+    minutes = seconds_left // 60
+    seconds = seconds_left % 60
+
     return (
-        "📅 جدول الأحداث المتداولة في Steal an Egg\n\n"
-        "⛏️ Christmas Mines / المصعد: :00 و :30.\n"
-        "☄️ Skyfall – Stormlands: :00 و :30.\n"
-        "🌌 Cosmic Eclipse: :25 و :55.\n\n"
-        "⏱️ بعض النوافذ تستمر نحو 5 دقائق.\n"
-        "🕒 جميع المواعيد بتوقيت UTC.\n\n"
-        "⚠️ هذه مواعيد متوقعة وليست تأكيداً "
-        "لحدوث الحدث في سيرفرك.\n\n"
-        "🐛 Gummy Worm Stampede: توقيته عشوائي "
-        "ولا يوجد موعد ثابت موثوق.\n\n"
-        "🚪 بوابة المنجم:\n"
-        "20 Gummy Worms لـ Pepper ثم "
-        "Gobstopper Bomb إلى بوابة Flint."
+        "📅 Eggslob Bot - مراقبة الأحداث\n\n"
+        "🥚 تجدد البيض:\n"
+        "كل 5 دقائق حسب الجدول المتداول.\n"
+        f"⏳ الدورة التالية خلال: {minutes}:{seconds:02d}\n"
+        f"🕒 موعدها UTC: {next_time:%H:%M:%S}\n"
+        "⚠️ هذا لا يعني أن Divine ستظهر.\n\n"
+        "⛏️ Christmas Mines / المصعد:\n"
+        "عند :00 و :30 كل ساعة.\n\n"
+        "☄️ Skyfall - Stormlands:\n"
+        "عند :00 و :30 كل ساعة.\n\n"
+        "🌌 Cosmic Eclipse - Alien Lagoon:\n"
+        "عند :25 و :55 كل ساعة.\n\n"
+        "🌊 Alien Tidal Surge:\n"
+        "حدث ليلي عشوائي، لا يوجد موعد ثابت.\n\n"
+        "🌊 فيضان Lake:\n"
+        "لا يوجد موعد موثوق مثبت في المصدر حالياً.\n\n"
+        "🦋 Butterfly Bloom و Slick Rick:\n"
+        "تتم متابعة إشارات الحالة إذا ظهرت في صفحة المصدر.\n\n"
+        "⚠️ المؤقتات تذكيرات مجتمعية وليست تأكيداً "
+        "لبداية الحدث في سيرفرك.\n"
+        "⚠️ سجل البيوض يجمع بلاغات من عدة سيرفرات."
     )
 
 
-# =====================================================
+# =========================================================
 # TELEGRAM COMMANDS
-# =====================================================
+# =========================================================
 
 def handle_updates():
     global offset
@@ -794,17 +880,15 @@ def handle_updates():
         "getUpdates",
         params={
             "offset": offset,
-            "timeout": COMMAND_POLL_TIMEOUT
+            "timeout": COMMAND_POLL_TIMEOUT,
         },
-        timeout=COMMAND_POLL_TIMEOUT + 10
+        timeout=COMMAND_POLL_TIMEOUT + 10,
     )
 
     for update in result or []:
-
         offset = update["update_id"] + 1
 
         message = update.get("message") or {}
-
         chat = message.get("chat") or {}
         chat_id = chat.get("id")
 
@@ -812,21 +896,15 @@ def handle_updates():
             continue
 
         chat_id = str(chat_id)
-
-        message_text = (
-            message.get("text") or ""
-        ).strip()
+        text = (message.get("text") or "").strip()
 
         command = (
-            message_text.split()[0].split("@")[0].lower()
-            if message_text
-            else ""
+            text.split()[0].split("@")[0].lower()
+            if text else ""
         )
 
         if command == "/start":
-
             subscribers.add(chat_id)
-
             save_json(
                 SUBSCRIBERS_FILE,
                 sorted(subscribers)
@@ -835,113 +913,88 @@ def handle_updates():
             send_text(
                 chat_id,
                 "🥚 أهلاً بك في Eggslob Bot!\n\n"
-                "تم تفعيل اشتراكك في التنبيهات.\n\n"
+                "تم تفعيل اشتراكك.\n\n"
                 "💎 Secret / Eternal / Divine\n"
-                "⛏️ Christmas Mines\n"
+                "🥚 متابعة دورة تجدد البيض\n"
+                "⛏️ Christmas Mines والمصعد\n"
                 "☄️ Skyfall\n"
-                "🌌 Cosmic Eclipse\n\n"
+                "🌌 Cosmic Eclipse\n"
+                "🌊 Alien Tidal Surge\n"
+                "🌊 فيضان Lake\n"
+                "🦋 Butterfly Bloom\n"
+                "🛒 Slick Rick\n\n"
                 "/events - جدول الأحداث\n"
                 "/status - حالة البوت\n"
                 "/stop - إيقاف التنبيهات"
             )
 
         elif command == "/stop":
-
             subscribers.discard(chat_id)
-
             save_json(
                 SUBSCRIBERS_FILE,
                 sorted(subscribers)
             )
-
             send_text(
                 chat_id,
-                "تم إيقاف اشتراكك.\n"
-                "أرسل /start للعودة."
+                "تم إيقاف اشتراكك. أرسل /start للعودة."
             )
 
         elif command == "/events":
-
-            send_text(
-                chat_id,
-                events_help_text()
-            )
+            send_text(chat_id, events_help_text())
 
         elif command == "/status":
+            next_time, left = next_egg_reset()
 
             send_text(
                 chat_id,
                 "🤖 Eggslob Bot\n\n"
-                "🥚 مراقبة البيوض: كل 60 ثانية.\n"
-                "⛏️ مراقبة الأحداث: كل 10 ثوانٍ.\n"
+                "✅ مراقبة سجل البيوض: تعمل كل 60 ثانية.\n"
+                "✅ فحص صفحة الأحداث: يعمل كل 30 ثانية.\n"
                 f"👥 المشتركين: {len(subscribers)}\n"
-                f"📊 السجلات المحفوظة: "
-                f"{len(state.get('seen', []))}\n"
-                "🕒 توقيت الأحداث: UTC."
+                f"🥚 دورة البيض التالية UTC: {next_time:%H:%M:%S}\n"
+                f"⏳ الثواني المتبقية: {left}\n"
+                "🕒 التوقيت: UTC."
             )
 
         else:
-
             send_text(
                 chat_id,
-                "الأوامر المتاحة:\n\n"
+                "الأوامر:\n"
                 "/start - الاشتراك\n"
-                "/events - جدول الأحداث\n"
+                "/events - الأحداث\n"
                 "/status - حالة البوت\n"
                 "/stop - إيقاف التنبيهات"
             )
 
 
-# =====================================================
+# =========================================================
 # MAIN LOOP
-# =====================================================
+# =========================================================
 
 def main():
-
     load_storage()
 
     print("===================================")
     print("🥚 EGGSLOB BOT STARTED")
+    print("Rare egg check:", EGG_CHECK_INTERVAL)
+    print("Event check:", EVENT_CHECK_INTERVAL)
+    print("Subscribers:", len(subscribers))
     print("===================================")
-
-    print(
-        "Rare egg check:",
-        EGG_CHECK_INTERVAL,
-        "seconds"
-    )
-
-    print(
-        "Event check:",
-        EVENT_CHECK_INTERVAL,
-        "seconds"
-    )
-
-    print(
-        "Subscribers:",
-        len(subscribers)
-    )
 
     next_egg_check = 0
     next_event_check = 0
 
     while True:
-
         try:
-
             now = time.time()
 
             if now >= next_egg_check:
-
                 check_rare_eggs()
-
-                next_egg_check = (
-                    time.time() + EGG_CHECK_INTERVAL
-                )
+                next_egg_check = time.time() + EGG_CHECK_INTERVAL
 
             if now >= next_event_check:
-
                 check_event_timers()
-
+                check_live_events()
                 next_event_check = (
                     time.time() + EVENT_CHECK_INTERVAL
                 )
@@ -949,13 +1002,11 @@ def main():
             handle_updates()
 
         except requests.RequestException as error:
-
-            print("Connection error:", error)
+            print("Network error:", error)
             time.sleep(5)
 
         except Exception as error:
-
-            print("Unexpected error:", error)
+            print("Main loop error:", error)
             time.sleep(5)
 
 
