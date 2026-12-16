@@ -896,9 +896,6 @@ def extract_discord_alert(message):
         ):
             images.append(attachment.url)
 
-    # Keep the original source message link for traceability.
-    text_parts.append(f"🔗 رسالة Discord: https://discord.com/channels/{message.guild.id}/{message.channel.id}/{message.id}")
-
     text = "\n".join(part for part in text_parts if part)
     unique_images = list(dict.fromkeys(images))[:2]
     return text, unique_images
@@ -917,18 +914,112 @@ def looks_like_egg_alert(text):
     return rarity or (egg_context and len(text) >= 12)
 
 
+def translate_egg_name(value):
+    """Translate known egg/pet names; never leak raw English names to Telegram."""
+    name = clean_text(value).strip("*_ ")
+    known = {
+        "general nutcracker": "جنرال كسارة البندق",
+        "stag": "الأيل",
+        "glacierhorn rhino": "وحيد القرن جليسيهورن",
+    }
+    return known.get(name.lower(), "اسم غير متوفر بالعربية")
+
+
+def translate_alert_location(value):
+    location = clean_text(value).strip("*_ ")
+    known = {
+        "nutcracker kingdom": "مملكة كسارة البندق",
+        "cherry blossom": "أزهار الكرز",
+        "tundra": "التندرا",
+        "forest": "الغابة",
+        "lake": "البحيرة",
+        "desert": "الصحراء",
+        "jungle": "الأدغال",
+        "snow": "منطقة الثلوج",
+        "volcano": "البركان",
+        "abyss ocean": "محيط الهاوية",
+        "prehistoric": "عالم ما قبل التاريخ",
+        "stormlands": "أراضي العواصف",
+        "cosmic": "المنطقة الكونية",
+        "titan temple": "معبد العمالقة",
+        "angels & demons": "عالم الملائكة والشياطين",
+        "enchanted forest": "الغابة المسحورة",
+        "alien planet": "كوكب الفضائيين",
+        "alien lagoon": "البحيرة الفضائية",
+    }
+    return known.get(location.lower(), "منطقة غير محددة")
+
+
+def format_discord_egg_alert(raw_text):
+    """Convert the source alert into a clean Arabic-only Telegram message."""
+    text = raw_text or ""
+    text = re.sub(r"<a?:[A-Za-z0-9_]+:\d+>", " ", text)
+    text = re.sub(r"\[([^\]]+)\]\((https?://[^)]+)\)", r"\2", text)
+    text = text.replace("**", " ").replace("__", " ").replace(chr(96), " ")
+    text = re.sub(r"https?://discord\.com/channels/\S+", " ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+
+    def field(pattern):
+        match = re.search(pattern, text, re.I)
+        return clean_text(match.group(1)).strip("*_ ") if match else ""
+
+    egg_name = field(r"\bEgg\s*:\s*(.+?)(?=\s*(?:Location\s*:|Spawned\s*:|Money\s*:|Recommended\s+Speed\s*:|Join\s+Game\s*:|$))")
+    location = field(r"\bLocation\s*:\s*(.+?)(?=\s*(?:Spawned\s*:|Money\s*:|Recommended\s+Speed\s*:|Join\s+Game\s*:|$))")
+    money = field(r"\bMoney\s*:\s*~?\s*(\$?[\d.,]+\s*[KMBT]?/s)")
+    speed = field(r"\bRecommended\s+Speed\s*:\s*([\d.,]+\s*[KMBT]?)")
+    game = field(r"\bJoin\s+Game\s*:\s*(https?://\S+)")
+    spawned_match = re.search(r"<t:(\d+):[tTRDdFf]>", raw_text or "")
+    if not spawned_match:
+        spawned_match = re.search(r"\bSpawned\s*:\s*(\d{9,})", text, re.I)
+
+    spawned = "غير متوفر"
+    if spawned_match:
+        try:
+            stamp = int(spawned_match.group(1))
+            spawned = datetime.fromtimestamp(
+                stamp, tz=timezone(timedelta(hours=3))
+            ).strftime("%Y/%m/%d - %I:%M:%S %p")
+            spawned = spawned.replace("AM", "صباحاً").replace("PM", "مساءً")
+        except (ValueError, OverflowError, OSError):
+            pass
+
+    low = text.lower()
+    if "eternal" in low:
+        heading = "💎 ظهور بيضة أبدية"
+    elif "secret" in low:
+        heading = "🔒 ظهور بيضة سرية"
+    elif "divine" in low:
+        heading = "✨ ظهور بيضة إلهية"
+    else:
+        heading = "🥚 ظهور بيضة نادرة"
+
+    lines = [
+        heading,
+        "",
+        f"🥚 اسم البيضة / الحيوان: {translate_egg_name(egg_name)}",
+        f"📍 المنطقة: {translate_alert_location(location)}",
+        f"🕒 وقت الظهور: {spawned} بتوقيت السعودية",
+        f"💰 الدخل: {money or 'غير متوفر'}",
+        f"⚡ السرعة المطلوبة: {speed or 'غير متوفرة'}",
+    ]
+    if game.startswith("https://www.roblox.com/") or game.startswith("https://roblox.com/"):
+        lines.extend(["", f"🎮 رابط دخول اللعبة: {game}"])
+    lines.extend(["", "المصدر: عبد الله الحربي"])
+    return "\n".join(lines)
+
+
 def forward_discord_alert(text, images):
     if not subscribers:
-        log.warning("Discord alert received but there are no Telegram subscribers.")
+        log.warning("Egg alert received but there are no Telegram subscribers.")
         return 0
 
+    message = format_discord_egg_alert(text)
     sent = 0
-    message = "🥚 تنبيه بيضة من Discord\n\n" + text
     for chat_id in list(subscribers):
         if send_text(chat_id, message):
             sent += 1
         for image_url in images:
-            send_photo(chat_id, image_url, "🖼️ صورة التنبيه من Discord")
+            send_photo(chat_id, image_url, "🖼️ صورة البيضة من المصدر")
     return sent
 
 
