@@ -4,10 +4,12 @@ import json
 import time
 import hashlib
 import logging
+import threading
 from datetime import datetime, timezone, timedelta
 from urllib.parse import urljoin
 
 import requests
+import discord
 from bs4 import BeautifulSoup
 
 # =========================================================
@@ -40,9 +42,19 @@ EGG_CHECK_INTERVAL = 10
 EVENT_CHECK_INTERVAL = 10
 COMMAND_POLL_TIMEOUT = 2
 
+# Discord -> Telegram bridge. Set these in the hosting environment.
+DISCORD_BOT_TOKEN = os.getenv("DISCORD_BOT_TOKEN", "").strip()
+DISCORD_CHANNEL_ID = os.getenv("DISCORD_CHANNEL_ID", "").strip()
+DISCORD_SOURCE_AUTHOR_IDS = {
+    item.strip()
+    for item in os.getenv("DISCORD_SOURCE_AUTHOR_IDS", "").split(",")
+    if item.strip()
+}
+
 SUBSCRIBERS_FILE = "subscribers.json"
 EGG_STATE_FILE = "egg_state.json"
 EVENT_STATE_FILE = "event_state.json"
+DISCORD_STATE_FILE = "discord_state.json"
 
 MAX_SEEN_EGGS = 3000
 MAX_SEEN_OCTOPUS = 1000
@@ -144,6 +156,8 @@ subscribers = set()
 egg_state = {"seen": [], "initialized": False, "seen_octopus": []}
 event_state = {"sent_slots": [], "live_events": {}}
 offset = 0
+discord_seen = set()
+discord_client_thread = None
 
 logging.basicConfig(
     level=logging.INFO,
@@ -180,7 +194,7 @@ def save_json(filename, data):
 
 
 def load_storage():
-    global subscribers, egg_state, event_state
+    global subscribers, egg_state, event_state, discord_seen
 
     subscribers = set(str(x) for x in load_json(SUBSCRIBERS_FILE, []))
 
@@ -198,6 +212,9 @@ def load_storage():
     egg_state.setdefault("seen_octopus", [])
     event_state.setdefault("sent_slots", [])
     event_state.setdefault("live_events", {})
+
+    discord_data = load_json(DISCORD_STATE_FILE, {"seen_messages": []})
+    discord_seen = set(str(x) for x in discord_data.get("seen_messages", []))
 
 
 def first_value(data, names):
@@ -273,8 +290,35 @@ def find_biome_speed(biome):
 # =========================================================
 
 def fetch_response(url, timeout=12):
-    response = session.get(url, timeout=timeout)
+    started = time.monotonic()
+    response = session.get(
+        url,
+        timeout=timeout,
+        headers={
+            "Cache-Control": "no-cache, no-store, max-age=0",
+            "Pragma": "no-cache",
+        },
+    )
+    elapsed_ms = int((time.monotonic() - started) * 1000)
     response.raise_for_status()
+
+    # تساعد هذه البيانات على تحديد هل التأخير من اتصال البوت أم من كاش المصدر.
+    age = response.headers.get("Age", "n/a")
+    cache_status = (
+        response.headers.get("CF-Cache-Status")
+        or response.headers.get("X-Cache")
+        or response.headers.get("Cache-Status")
+        or "n/a"
+    )
+    source_date = response.headers.get("Date", "n/a")
+    log.info(
+        "SOURCE_CHECK url=%s elapsed_ms=%s age=%s cache=%s date=%s",
+        url,
+        elapsed_ms,
+        age,
+        cache_status,
+        source_date,
+    )
     return response
 
 
@@ -830,6 +874,154 @@ def check_live_events():
 
 
 # =========================================================
+# Discord -> Telegram bridge
+# =========================================================
+
+def save_discord_seen():
+    save_json(DISCORD_STATE_FILE, {"seen_messages": list(discord_seen)[-2000:]})
+
+
+def extract_discord_alert(message):
+    """Build a Telegram-ready alert from Discord text, embeds and image attachments."""
+    text_parts = []
+    images = []
+
+    if message.content:
+        text_parts.append(clean_text(message.content))
+
+    for embed in message.embeds:
+        if embed.title:
+            text_parts.append(clean_text(embed.title))
+        if embed.description:
+            text_parts.append(clean_text(embed.description))
+        for field in embed.fields:
+            if field.name:
+                text_parts.append(clean_text(field.name))
+            if field.value:
+                text_parts.append(clean_text(field.value))
+        if embed.image and embed.image.url:
+            images.append(embed.image.url)
+        if embed.thumbnail and embed.thumbnail.url:
+            images.append(embed.thumbnail.url)
+        if embed.url:
+            text_parts.append(embed.url)
+
+    for attachment in message.attachments:
+        content_type = (attachment.content_type or "").lower()
+        filename = (attachment.filename or "").lower()
+        if content_type.startswith("image/") or filename.endswith(
+            (".png", ".jpg", ".jpeg", ".webp", ".gif")
+        ):
+            images.append(attachment.url)
+
+    # Keep the original source message link for traceability.
+    text_parts.append(f"🔗 رسالة Discord: https://discord.com/channels/{message.guild.id}/{message.channel.id}/{message.id}")
+
+    text = "\n".join(part for part in text_parts if part)
+    unique_images = list(dict.fromkeys(images))[:2]
+    return text, unique_images
+
+
+def looks_like_egg_alert(text):
+    low = text.lower()
+    rarity = any(word in low for word in (
+        "secret", "eternal", "divine", "mythic", "legendary",
+        "سري", "أبدي", "إلهي"
+    ))
+    egg_context = any(word in low for word in (
+        "egg", "spawn", "hatched", "rare", "pet", "biome",
+        "بيضة", "بيض", "ظهر", "الحيوان", "منطقة"
+    ))
+    return rarity or (egg_context and len(text) >= 12)
+
+
+def forward_discord_alert(text, images):
+    if not subscribers:
+        log.warning("Discord alert received but there are no Telegram subscribers.")
+        return 0
+
+    sent = 0
+    message = "🥚 تنبيه بيضة من Discord\n\n" + text
+    for chat_id in list(subscribers):
+        if send_text(chat_id, message):
+            sent += 1
+        for image_url in images:
+            send_photo(chat_id, image_url, "🖼️ صورة التنبيه من Discord")
+    return sent
+
+
+def start_discord_bridge():
+    global discord_client_thread
+
+    if not DISCORD_BOT_TOKEN or not DISCORD_CHANNEL_ID:
+        log.info(
+            "Discord bridge disabled: set DISCORD_BOT_TOKEN and DISCORD_CHANNEL_ID."
+        )
+        return
+
+    if discord_client_thread and discord_client_thread.is_alive():
+        return
+
+    intents = discord.Intents.default()
+    intents.guilds = True
+    intents.guild_messages = True
+    intents.message_content = True
+
+    client = discord.Client(intents=intents)
+
+    @client.event
+    async def on_ready():
+        log.info(
+            "Discord bridge connected as %s; listening on channel %s",
+            client.user,
+            DISCORD_CHANNEL_ID,
+        )
+
+    @client.event
+    async def on_message(message):
+        if not message.guild or str(message.channel.id) != DISCORD_CHANNEL_ID:
+            return
+        if client.user and message.author.id == client.user.id:
+            return
+        if DISCORD_SOURCE_AUTHOR_IDS and str(message.author.id) not in DISCORD_SOURCE_AUTHOR_IDS:
+            return
+
+        message_id = str(message.id)
+        if message_id in discord_seen:
+            return
+
+        text, images = extract_discord_alert(message)
+        if not text or not looks_like_egg_alert(text):
+            return
+
+        log.info(
+            "Discord egg alert received: message_id=%s author=%s images=%s",
+            message_id,
+            message.author,
+            len(images),
+        )
+
+        # Telegram HTTP calls run off the Discord event loop to keep the Gateway listener responsive.
+        await __import__("asyncio").to_thread(forward_discord_alert, text, images)
+        discord_seen.add(message_id)
+        save_discord_seen()
+
+    def run_client():
+        try:
+            client.run(DISCORD_BOT_TOKEN, log_handler=None)
+        except Exception:
+            log.exception("Discord bridge stopped unexpectedly")
+
+    discord_client_thread = threading.Thread(
+        target=run_client,
+        name="discord-bridge",
+        daemon=True,
+    )
+    discord_client_thread.start()
+    log.info("Discord bridge thread started.")
+
+
+# =========================================================
 # نصوص المساعدة وأوامر البوت
 # =========================================================
 
@@ -950,6 +1142,7 @@ def handle_updates():
 
 def main():
     load_storage()
+    start_discord_bridge()
 
     log.info("===================================")
     log.info("🥚 تم تشغيل بوت تنبيهات البيوض - النسخة المحسنة")
