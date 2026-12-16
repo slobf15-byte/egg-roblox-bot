@@ -273,8 +273,35 @@ def find_biome_speed(biome):
 # =========================================================
 
 def fetch_response(url, timeout=12):
-    response = session.get(url, timeout=timeout)
+    started = time.monotonic()
+    response = session.get(
+        url,
+        timeout=timeout,
+        headers={
+            "Cache-Control": "no-cache, no-store, max-age=0",
+            "Pragma": "no-cache",
+        },
+    )
+    elapsed_ms = int((time.monotonic() - started) * 1000)
     response.raise_for_status()
+
+    # تساعد هذه البيانات على تحديد هل التأخير من اتصال البوت أم من كاش المصدر.
+    age = response.headers.get("Age", "n/a")
+    cache_status = (
+        response.headers.get("CF-Cache-Status")
+        or response.headers.get("X-Cache")
+        or response.headers.get("Cache-Status")
+        or "n/a"
+    )
+    source_date = response.headers.get("Date", "n/a")
+    log.info(
+        "SOURCE_CHECK url=%s elapsed_ms=%s age=%s cache=%s date=%s",
+        url,
+        elapsed_ms,
+        age,
+        cache_status,
+        source_date,
+    )
     return response
 
 
