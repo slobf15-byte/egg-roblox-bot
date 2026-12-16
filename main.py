@@ -367,27 +367,29 @@ def send_photo(chat_id, image_url, caption, small_square=False):
     if not image_url:
         return send_text(chat_id, caption)
     try:
-        if small_square:
-            # صور الحيوانات تظهر كمربعات صغيرة بدلاً من الصور الكبيرة.
-            image_response = session.get(image_url, timeout=10)
-            image_response.raise_for_status()
-            with Image.open(BytesIO(image_response.content)) as original:
-                image = ImageOps.fit(original.convert("RGB"), (64, 64), method=Image.Resampling.LANCZOS)
-                buffer = BytesIO()
-                image.save(buffer, format="JPEG", quality=45, optimize=True)
-                buffer.seek(0)
-            response = session.post(
-                f"{TELEGRAM_API}/sendPhoto",
-                data={"chat_id": chat_id, "caption": caption[:1000]},
-                files={"photo": ("animal.jpg", buffer, "image/jpeg")},
-                timeout=15,
+        # توحيد جميع الصور المرسلة إلى تيليجرام: 64×64 مع ضغط الجودة.
+        image_response = session.get(image_url, timeout=10)
+        image_response.raise_for_status()
+        with Image.open(BytesIO(image_response.content)) as original:
+            image = ImageOps.fit(
+                original.convert("RGB"),
+                (64, 64),
+                method=Image.Resampling.LANCZOS,
             )
-            response.raise_for_status()
-            result = response.json()
-            if not result.get("ok"):
-                raise RuntimeError(f"Telegram API error: {result}")
-        else:
-            telegram_call("sendPhoto", data={"chat_id": chat_id, "photo": image_url, "caption": caption[:1000]}, timeout=12)
+            buffer = BytesIO()
+            image.save(buffer, format="JPEG", quality=45, optimize=True)
+            buffer.seek(0)
+
+        response = session.post(
+            f"{TELEGRAM_API}/sendPhoto",
+            data={"chat_id": chat_id, "caption": caption[:1000]},
+            files={"photo": ("image.jpg", buffer, "image/jpeg")},
+            timeout=15,
+        )
+        response.raise_for_status()
+        result = response.json()
+        if not result.get("ok"):
+            raise RuntimeError(f"Telegram API error: {result}")
         return True
     except Exception as exc:
         log.warning("تعذر إرسال الصورة إلى %s: %s", chat_id, exc)
