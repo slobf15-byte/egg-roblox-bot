@@ -1174,7 +1174,7 @@ def start_discord_bridge():
             return
 
         # Diagnostic only: capture Discord payload structure without logging full URLs.
-        safe_preview = re.sub(r"https?://\\S+", "[URL]", text)[:700]
+        safe_preview = re.sub(r"https?://\S+", "[URL]", text)[:700]
         embed_titles = [
             clean_text(embed.title)[:120]
             for embed in message.embeds if embed.title
