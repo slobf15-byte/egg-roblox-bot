@@ -917,6 +917,7 @@ def looks_like_egg_alert(text):
 def translate_egg_name(value):
     """Translate known egg/pet names; never leak raw English names to Telegram."""
     name = clean_text(value).strip("*_ ")
+    name = re.sub(r"[^\w\s-]", "", name, flags=re.UNICODE).strip()
     known = {
         "general nutcracker": "جنرال كسارة البندق",
         "stag": "الأيل",
@@ -950,6 +951,19 @@ def translate_alert_location(value):
     return known.get(location.lower(), "منطقة غير محددة")
 
 
+def translate_metric(value, per_second=False):
+    value = clean_text(value).replace("$", "").replace("~", "")
+    match = re.match(r"^([\d.,]+)\s*([KMBT]?)\s*(/s)?$", value, re.I)
+    if not match:
+        return "غير متوفر"
+    number, suffix, _ = match.groups()
+    units = {"": "", "K": " ألف", "M": " مليون", "B": " مليار", "T": " تريليون"}
+    result = number + units.get(suffix.upper(), "")
+    if per_second:
+        result += " لكل ثانية"
+    return result
+
+
 def format_discord_egg_alert(raw_text):
     """Convert the source alert into a clean Arabic-only Telegram message."""
     text = raw_text or ""
@@ -965,8 +979,10 @@ def format_discord_egg_alert(raw_text):
 
     egg_name = field(r"\bEgg\s*:\s*(.+?)(?=\s*(?:Location\s*:|Spawned\s*:|Money\s*:|Recommended\s+Speed\s*:|Join\s+Game\s*:|$))")
     location = field(r"\bLocation\s*:\s*(.+?)(?=\s*(?:Spawned\s*:|Money\s*:|Recommended\s+Speed\s*:|Join\s+Game\s*:|$))")
-    money = field(r"\bMoney\s*:\s*~?\s*(\$?[\d.,]+\s*[KMBT]?/s)")
-    speed = field(r"\bRecommended\s+Speed\s*:\s*([\d.,]+\s*[KMBT]?)")
+    money_raw = field(r"\bMoney\s*:\s*~?\s*(\$?[\d.,]+\s*[KMBT]?/s)")
+    speed_raw = field(r"\bRecommended\s+Speed\s*:\s*([\d.,]+\s*[KMBT]?)")
+    money = translate_metric(money_raw, per_second=True)
+    speed = translate_metric(speed_raw)
     game = field(r"\bJoin\s+Game\s*:\s*(https?://\S+)")
     spawned_match = re.search(r"<t:(\d+):[tTRDdFf]>", raw_text or "")
     if not spawned_match:
