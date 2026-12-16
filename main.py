@@ -1033,7 +1033,6 @@ def format_discord_event_alert(raw_text):
     text = text.replace("**", " ").replace("__", " ").replace(chr(96), " ")
     text = re.sub(r"https?://discord\\.com/channels/\\S+", " ", text)
 
-    # Translate event names before translating the shorter labels.
     translations = [
         ("Alien Tidal Surge", "موجة المد الفضائية"),
         ("Butterfly Bloom", "ازدهار الفراشات"),
@@ -1054,8 +1053,6 @@ def format_discord_event_alert(raw_text):
         ("Event Ended", "انتهى الحدث"),
         ("has started", "بدأ"),
         ("has ended", "انتهى"),
-        ("started", "بدأ"),
-        ("ended", "انتهى"),
         ("currently active", "نشط حالياً"),
         ("active now", "نشط الآن"),
         ("starts in", "يبدأ خلال"),
@@ -1065,6 +1062,8 @@ def format_discord_event_alert(raw_text):
         ("location", "المنطقة"),
         ("event", "الحدث"),
         ("time", "الوقت"),
+        ("started", "بدأ"),
+        ("ended", "انتهى"),
         ("starts", "يبدأ"),
         ("ends", "ينتهي"),
         ("minutes", "دقائق"),
@@ -1088,7 +1087,6 @@ def format_discord_event_alert(raw_text):
         text = "📢 تنبيه حدث جديد\\n\\n" + text
     text += "\\n\\nالمصدر: عبد الله الحربي"
     return text
-
 
 def forward_discord_alert(text, images, is_egg_alert=False):
     if not subscribers:
