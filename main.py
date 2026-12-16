@@ -247,8 +247,7 @@ def translate_rarity(value):
     for english, arabic in RARITY_AR.items():
         if english in text:
             return arabic
-    for terms in RARITY_TERMS.values():
-        for term in terms:
+    for terms in RARITY_TERMS.values():        for term in terms:
             if term in text:
                 return term
     return clean_text(value) or "غير متوفرة"
@@ -373,7 +372,7 @@ def send_photo(chat_id, image_url, caption, small_square=False):
             image_response = session.get(image_url, timeout=10)
             image_response.raise_for_status()
             with Image.open(BytesIO(image_response.content)) as original:
-                image = ImageOps.fit(original.convert("RGB"), (100, 100), method=Image.Resampling.LANCZOS)
+                image = ImageOps.fit(original.convert("RGB"), (64, 64), method=Image.Resampling.LANCZOS)
                 buffer = BytesIO()
                 image.save(buffer, format="JPEG", quality=45, optimize=True)
                 buffer.seek(0)
@@ -439,7 +438,7 @@ def broadcast_two_photos(message, egg_image, pet_image):
         if egg_image:
             send_photo(chat_id, egg_image, "🥚 صورة البيضة من المصدر")
         if pet_image:
-            send_photo(chat_id, pet_image, "🐾 صورة الحيوان من المصدر")
+            send_photo(chat_id, pet_image, "🐾 صورة الحيوان من المصدر", small_square=True)
     return successes, failed
 
 
@@ -498,7 +497,6 @@ def parse_json_history(data):
             "raw": item,
         })
     return records
-
 
 def parse_html_history(html, page_url=BASE_URL):
     soup = BeautifulSoup(html, "html.parser")
@@ -748,7 +746,6 @@ def check_rare_eggs():
             send_octopus_alert(pet, details)
             octopus_seen.add(identifier)
             log.info("تمت معالجة ظهور الأخطبوط: %s", details["name"])
-
         # السجل الجديد يسجل بعد انتهاء محاولات التنبيه.
         seen.add(identifier)
         egg_state["seen"] = list(seen)[-MAX_SEEN_EGGS:]
@@ -998,7 +995,6 @@ def translate_metric(value, per_second=False):
         result += " لكل ثانية"
     return result
 
-
 def extract_discord_embed_alerts(message):
     """Return one independent (text, images) payload for every Discord embed."""
     payloads = []
@@ -1247,8 +1243,7 @@ def start_discord_bridge():
             len(clean_text(embed.description))
             for embed in message.embeds if embed.description
         ]
-        attachment_info = [
-            {
+        attachment_info = [            {
                 "filename": clean_text(attachment.filename)[:120],
                 "content_type": clean_text(attachment.content_type),
             }
