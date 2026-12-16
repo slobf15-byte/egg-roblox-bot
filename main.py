@@ -1173,6 +1173,43 @@ def start_discord_bridge():
         if not text and not images:
             return
 
+        # Diagnostic only: capture Discord payload structure without logging full URLs.
+        safe_preview = re.sub(r"https?://\\S+", "[URL]", text)[:700]
+        embed_titles = [
+            clean_text(embed.title)[:120]
+            for embed in message.embeds if embed.title
+        ]
+        embed_field_names = [
+            clean_text(field.name)[:100]
+            for embed in message.embeds for field in embed.fields if field.name
+        ]
+        embed_description_lengths = [
+            len(clean_text(embed.description))
+            for embed in message.embeds if embed.description
+        ]
+        attachment_info = [
+            {
+                "filename": clean_text(attachment.filename)[:120],
+                "content_type": clean_text(attachment.content_type),
+            }
+            for attachment in message.attachments
+        ]
+        log.info(
+            "Discord payload diagnostics: message_id=%s content_len=%s embeds=%s "
+            "embed_titles=%s embed_fields=%s embed_description_lengths=%s "
+            "attachments=%s extracted_text_len=%s images=%s text_preview=%r",
+            message_id,
+            len(clean_text(message.content)),
+            len(message.embeds),
+            embed_titles,
+            embed_field_names,
+            embed_description_lengths,
+            attachment_info,
+            len(text),
+            len(images),
+            safe_preview,
+        )
+
         is_egg_alert = looks_like_egg_alert(text)
         alert_type = "egg" if is_egg_alert else "event"
         log.info(
