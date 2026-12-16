@@ -22,13 +22,19 @@ HISTORY_URL = "https://stealegg.com/api/live-history.php?lang=en"
 BASE_URL = "https://stealegg.com"
 
 CHECK_INTERVAL = 60
+
 SUBSCRIBERS_FILE = "subscribers.json"
 STATE_FILE = "egg_state.json"
+
+RARE_TYPES = ("secret", "eternal", "divine")
 
 session = requests.Session()
 session.headers.update({
     "User-Agent": "Mozilla/5.0 (compatible; EggslobBot/1.0)"
 })
+
+# Telegram updates offset
+offset = 0
 
 # =========================
 # STORAGE
@@ -44,8 +50,10 @@ def load_json(filename, default):
 
 def save_json(filename, data):
     temp = filename + ".tmp"
+
     with open(temp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False)
+
     os.replace(temp, filename)
 
 
@@ -70,10 +78,17 @@ def send_text(chat_id, text):
             },
             timeout=20
         )
+
         response.raise_for_status()
+
+        result = response.json()
+
+        if not result.get("ok"):
+            raise RuntimeError(str(result))
+
         return True
 
-    except requests.RequestException as error:
+    except (requests.RequestException, ValueError, RuntimeError) as error:
         print("Telegram message error:", error)
         return False
 
@@ -91,6 +106,7 @@ def send_photo(chat_id, image_url, caption):
         )
 
         response.raise_for_status()
+
         result = response.json()
 
         if not result.get("ok"):
@@ -132,9 +148,8 @@ def get_history():
     soup = fetch_page(HISTORY_URL)
 
     records = []
-    tables = soup.find_all("table")
 
-    for table in tables:
+    for table in soup.find_all("table"):
         for row in table.find_all("tr"):
             cells = row.find_all(["td", "th"])
 
@@ -161,6 +176,7 @@ def get_history():
             })
 
     print("History records found:", len(records))
+
     return records
 
 
@@ -169,6 +185,7 @@ def get_history():
 # =========================
 
 def get_pet_details(pet):
+
     details = {
         "name": pet["name"],
         "rarity": "غير متوفرة",
@@ -201,7 +218,6 @@ def get_pet_details(pet):
                 image_tag["content"]
             )
 
-        # Page text
         page_text = soup.get_text(" ", strip=True)
 
         # Rarity
@@ -214,7 +230,7 @@ def get_pet_details(pet):
         if rarity_match:
             details["rarity"] = rarity_match.group(1).title()
 
-        # Income / value
+        # Base income
         income_match = re.search(
             r"Reported base income\s+(\$[\d.,]+\s*[KMBT]?/s)",
             page_text,
@@ -242,6 +258,7 @@ def get_pet_details(pet):
 # =========================
 
 def make_caption(pet, details):
+
     return (
         "🥚 ظهور حيوان نادر جديد!\n\n"
         f"🐾 الحيوان: {pet['name']}\n"
@@ -257,7 +274,12 @@ def make_caption(pet, details):
 # SPAWN CHECK
 # =========================
 
+def make_id(record):
+    return record["name"] + "|" + record["spawned"]
+
+
 def check_spawns():
+
     try:
         records = get_history()
 
@@ -265,20 +287,20 @@ def check_spawns():
             print("No history records found")
             return
 
-        # Unique record ID
-        def make_id(record):
-            return record["name"] + "|" + record["spawned"]
-
         current_ids = [make_id(r) for r in records]
+
         seen = set(state.get("seen", []))
 
-        # First run: save old records without sending them
+        # First run: save existing records
         if not state.get("initialized"):
+
             state["seen"] = current_ids[-1000:]
             state["initialized"] = True
+
             save_json(STATE_FILE, state)
 
             print("Initial history saved:", len(records))
+
             return
 
         new_records = [
@@ -286,9 +308,22 @@ def check_spawns():
             if make_id(r) not in seen
         ]
 
-        # Send older new records first
+        # Process older records first
         for pet in reversed(new_records):
+
             details = get_pet_details(pet)
+
+            # Only Secret, Eternal and Divine
+            if details["rarity"].lower() not in RARE_TYPES:
+
+                print(
+                    "Skipped non-rare or unknown pet:",
+                    pet["name"],
+                    details["rarity"]
+                )
+
+                continue
+
             caption = make_caption(pet, details)
 
             broadcast(
@@ -296,11 +331,18 @@ def check_spawns():
                 caption
             )
 
-            print("Spawn notification processed:", pet["name"])
+            print(
+                "Spawn notification processed:",
+                pet["name"]
+            )
 
             time.sleep(1)
 
-        state["seen"] = list(seen.union(current_ids))[-1000:]
+        # Save processed records
+        state["seen"] = list(
+            seen.union(current_ids)
+        )[-1000:]
+
         save_json(STATE_FILE, state)
 
         print("New records:", len(new_records))
@@ -332,7 +374,12 @@ def handle_updates():
 
     data = response.json()
 
+    if not data.get("ok"):
+        print("Telegram updates error:", data)
+        return
+
     for update in data.get("result", []):
+
         offset = update["update_id"] + 1
 
         message = update.get("message", {})
@@ -342,9 +389,10 @@ def handle_updates():
         if not chat_id:
             continue
 
-        text = message.get("text", "").strip()
+        message_text = message.get("text", "").strip()
 
-        if text == "/start":
+        if message_text == "/start":
+
             subscribers.add(chat_id)
 
             save_json(
@@ -356,10 +404,11 @@ def handle_updates():
                 chat_id,
                 "🥚 أهلاً بك في Eggslob Bot!\n\n"
                 "تم تفعيل اشتراكك في تنبيهات البيوض النادرة.\n"
-                "سيصلك تنبيه عند ظهور بلاغ جديد."
+                "سيصلك تنبيه عند ظهور Secret أو Eternal أو Divine."
             )
 
-        elif text == "/stop":
+        elif message_text == "/stop":
+
             subscribers.discard(chat_id)
 
             save_json(
@@ -373,6 +422,7 @@ def handle_updates():
             )
 
         else:
+
             send_text(
                 chat_id,
                 "استخدم /start للاشتراك.\n"
@@ -390,17 +440,23 @@ print("Checking rare egg history every 60 seconds")
 next_check = 0
 
 while True:
+
     try:
+
         if time.time() >= next_check:
+
             check_spawns()
+
             next_check = time.time() + CHECK_INTERVAL
 
         handle_updates()
 
     except requests.RequestException as error:
+
         print("Connection error:", error)
         time.sleep(5)
 
     except Exception as error:
+
         print("Unexpected error:", error)
         time.sleep(5)
