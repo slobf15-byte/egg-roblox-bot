@@ -373,9 +373,9 @@ def send_photo(chat_id, image_url, caption, small_square=False):
             image_response = session.get(image_url, timeout=10)
             image_response.raise_for_status()
             with Image.open(BytesIO(image_response.content)) as original:
-                image = ImageOps.fit(original.convert("RGB"), (320, 320), method=Image.Resampling.LANCZOS)
+                image = ImageOps.fit(original.convert("RGB"), (100, 100), method=Image.Resampling.LANCZOS)
                 buffer = BytesIO()
-                image.save(buffer, format="JPEG", quality=82, optimize=True)
+                image.save(buffer, format="JPEG", quality=45, optimize=True)
                 buffer.seek(0)
             response = session.post(
                 f"{TELEGRAM_API}/sendPhoto",
