@@ -247,7 +247,8 @@ def translate_rarity(value):
     for english, arabic in RARITY_AR.items():
         if english in text:
             return arabic
-    for terms in RARITY_TERMS.values():        for term in terms:
+    for terms in RARITY_TERMS.values():
+        for term in terms:
             if term in text:
                 return term
     return clean_text(value) or "غير متوفرة"
