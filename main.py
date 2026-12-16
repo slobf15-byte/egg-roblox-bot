@@ -706,28 +706,10 @@ def check_rare_eggs():
     for pet in reversed(new_records):
         identifier = record_id(pet)
 
-        # أولاً: استخدم الندرة الموجودة في سجل المصدر مباشرة.
-        source_rarity = rarity_key(pet.get("rarity"))
-        details = get_pet_details(pet, fetch_page=not bool(source_rarity))
-
-        # أرسل تنبيه البيضة بمجرد ثبوت الندرة من المصدر أو صفحة الحيوان.
-        if is_rare(details):
-            message = make_egg_message(pet, details)
-            successes, failed = broadcast(message)
-            log.info(
-                "تنبيه بيضة نادرة: %s | نجاح الإرسال: %s | فشل: %s",
-                details["name"], successes, len(failed)
-            )
-
-            # الصور اختيارية وتأتي بعد إرسال النص حتى لا تؤخر التنبيه.
-            if details["egg_image"] or details["pet_image"]:
-                for chat_id in list(subscribers):
-                    if details["egg_image"]:
-                        send_photo(chat_id, details["egg_image"], "🥚 صورة البيضة من المصدر")
-                    if details["pet_image"]:
-                        send_photo(chat_id, details["pet_image"], "🐾 صورة الحيوان من المصدر")
-
+        # تم إيقاف تنبيهات البيوض النادرة من EGGSLOB؛ مصدرها الآن Discord فقط.
+        # نحتفظ بقراءة السجل لاكتشاف الأخطبوط كتنبيه مستقل.
         if is_octopus(pet.get("name", "")) and identifier not in octopus_seen:
+            details = get_pet_details(pet, fetch_page=True)
             send_octopus_alert(pet, details)
             octopus_seen.add(identifier)
             log.info("تمت معالجة ظهور الأخطبوط: %s", details["name"])
@@ -1035,7 +1017,6 @@ def events_help_text():
         "كل 5 دقائق حسب الجدول المتداول.\n"
         f"⏳ الدورة التالية خلال: {minutes}:{seconds:02d}\n"
         f"🕒 الموعد بتوقيت UTC: {next_time:%H:%M:%S}\n\n"
-        "💎 البيوض النادرة: سري، أبدي، إلهي.\n\n"
         "🐙 الأخطبوط: تنبيه مستقل عند ظهوره في سجل الحيوانات.\n\n"
         "⛏️ منجم الكريسماس والمصعد: تذكير عند الدقيقة 00 و30.\n"
         "🚪 بوابة المنجم: متابعة إشارات ظهورها من المصدر.\n"
@@ -1078,11 +1059,6 @@ def handle_updates():
                 chat_id,
                 "🥚 أهلاً بك في بوت تنبيهات البيوض!\n\n"
                 "✅ تم تفعيل اشتراكك بنجاح.\n\n"
-                "💎 تنبيهات البيوض النادرة: Secret / Eternal / Divine.\n"
-                "🐾 اسم الحيوان والندرة والمنطقة.\n"
-                "🖼️ صور البيضة والحيوان إذا توفرت.\n"
-                "⚡ سرعة المنطقة إذا توفرت البيانات.\n"
-                "💰 سعر البيضة ودخل الحيوان إذا توفرت البيانات.\n"
                 "🐙 تنبيه ظهور الأخطبوط.\n"
                 "🌊 فيضان البحيرة وموجة المد الفضائية.\n"
                 "🦋 ازدهار الفراشات.\n"
@@ -1114,7 +1090,7 @@ def handle_updates():
             send_text(
                 chat_id,
                 "🤖 حالة بوت تنبيهات البيوض\n\n"
-                f"✅ مراقبة البيوض: كل {EGG_CHECK_INTERVAL} ثوانٍ.\n"
+                f"🐙 فحص سجل الحيوانات للأخطبوط: كل {EGG_CHECK_INTERVAL} ثوانٍ.\n"
                 f"✅ مراقبة الأحداث: كل {EVENT_CHECK_INTERVAL} ثوانٍ.\n"
                 f"👥 عدد المشتركين: {len(subscribers)}\n"
                 f"🚨 الأحداث النشطة المرصودة: {active_count}\n"
@@ -1146,7 +1122,7 @@ def main():
 
     log.info("===================================")
     log.info("🥚 تم تشغيل بوت تنبيهات البيوض - النسخة المحسنة")
-    log.info("فحص البيوض: كل %s ثوانٍ", EGG_CHECK_INTERVAL)
+    log.info("فحص سجل الحيوانات للأخطبوط فقط: كل %s ثوانٍ", EGG_CHECK_INTERVAL)
     log.info("فحص الأحداث: كل %s ثوانٍ", EVENT_CHECK_INTERVAL)
     log.info("عدد المشتركين: %s", len(subscribers))
     log.info("===================================")
