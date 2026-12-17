@@ -1155,19 +1155,6 @@ def extract_discord_embed_alerts(message):
 def format_discord_egg_alert(raw_text):
     """Convert the source alert into a clean Arabic-only Telegram message."""
     text = raw_text or ""
-    # تحويل طوابع Discord الزمنية إلى توقيت السعودية (UTC+3).
-    def local_discord_time(match):
-        try:
-            stamp = int(match.group(1))
-            local = datetime.fromtimestamp(
-                stamp, tz=timezone(timedelta(hours=3))
-            )
-            clock = local.strftime("%I:%M %p")
-            clock = clock.replace("AM", "صباحاً").replace("PM", "مساءً")
-            return f"{clock} بتوقيت السعودية"
-        except (ValueError, OverflowError, OSError):
-            return "وقت غير متاح"
-    text = re.sub(r"<t:(\d{9,})(?::[tTRDdFf])?>", local_discord_time, text)
     text = re.sub(r"<a?:[A-Za-z0-9_]+:\d+>", " ", text)
     text = re.sub(r"\[([^\]]+)\]\((https?://[^)]+)\)", r"\2", text)
     text = text.replace("**", " ").replace("__", " ").replace(chr(96), " ")
@@ -1229,6 +1216,19 @@ def format_discord_egg_alert(raw_text):
 def format_discord_event_alert(raw_text):
     """Translate Discord event announcements to a consistent Arabic Telegram message."""
     text = raw_text or ""
+    # تحويل طوابع Discord الزمنية إلى توقيت السعودية (UTC+3).
+    def local_discord_time(match):
+        try:
+            stamp = int(match.group(1))
+            local = datetime.fromtimestamp(
+                stamp, tz=timezone(timedelta(hours=3))
+            )
+            clock = local.strftime("%I:%M %p")
+            clock = clock.replace("AM", "صباحاً").replace("PM", "مساءً")
+            return f"{clock} بتوقيت السعودية"
+        except (ValueError, OverflowError, OSError):
+            return "وقت غير متاح"
+    text = re.sub(r"<t:(\d{9,})(?::[tTRDdFf])?>", local_discord_time, text)
     text = re.sub(r"<a?:[A-Za-z0-9_]+:\d+>", " ", text)
     text = re.sub(r"\[([^\]]+)\]\((https?://[^)]+)\)", r"\1 - \2", text)
     text = text.replace("**", " ").replace("__", " ").replace(chr(96), " ")
