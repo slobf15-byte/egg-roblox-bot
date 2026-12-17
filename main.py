@@ -1126,6 +1126,12 @@ def extract_discord_embed_alerts(message):
             parts.append(clean_text(embed.title))
         if embed.description:
             parts.append(clean_text(embed.description))
+        if getattr(embed, "timestamp", None):
+            event_time = embed.timestamp.astimezone(
+                timezone(timedelta(hours=3))
+            ).strftime("%I:%M %p")
+            event_time = event_time.replace("AM", "صباحاً").replace("PM", "مساءً")
+            parts.append(f"وقت الظهور: {event_time} بتوقيت السعودية")
         for field in embed.fields:
             if field.name:
                 parts.append(clean_text(field.name))
@@ -1149,6 +1155,19 @@ def extract_discord_embed_alerts(message):
 def format_discord_egg_alert(raw_text):
     """Convert the source alert into a clean Arabic-only Telegram message."""
     text = raw_text or ""
+    # تحويل طوابع Discord الزمنية إلى توقيت السعودية (UTC+3).
+    def local_discord_time(match):
+        try:
+            stamp = int(match.group(1))
+            local = datetime.fromtimestamp(
+                stamp, tz=timezone(timedelta(hours=3))
+            )
+            clock = local.strftime("%I:%M %p")
+            clock = clock.replace("AM", "صباحاً").replace("PM", "مساءً")
+            return f"{clock} بتوقيت السعودية"
+        except (ValueError, OverflowError, OSError):
+            return "وقت غير متاح"
+    text = re.sub(r"<t:(\d{9,})(?::[tTRDdFf])?>", local_discord_time, text)
     text = re.sub(r"<a?:[A-Za-z0-9_]+:\d+>", " ", text)
     text = re.sub(r"\[([^\]]+)\]\((https?://[^)]+)\)", r"\2", text)
     text = text.replace("**", " ").replace("__", " ").replace(chr(96), " ")
@@ -1231,6 +1250,12 @@ def format_discord_event_alert(raw_text):
         ("Click Here", "اضغط هنا"),
         ("Alien Tidal Surge", "موجة المد الفضائية"),
         ("Butterfly Bloom", "ازدهار الفراشات"),
+        ("Butterflies are appearing", "بدأ ظهور الفراشات"),
+        ("Butterflies will appear", "ستظهر الفراشات"),
+        ("Butterfly event", "حدث الفراشات"),
+        ("Spawn Time", "وقت الظهور"),
+        ("Appearance Time", "وقت الظهور"),
+        ("Next Spawn", "الظهور القادم"),
         ("Cosmic Eclipse", "الكسوف الكوني"),
         ("Christmas Mines", "مناجم الكريسماس"),
         ("Christmas Elevator", "مصعد الكريسماس"),
@@ -1279,7 +1304,9 @@ def format_discord_event_alert(raw_text):
     text = re.sub(r"\s+", " ", text).strip()
     if not text:
         text = "تم رصد تنبيه حدث جديد من المصدر."
-    if not text.startswith(("📢", "🚨", "✅", "🌊", "🦋", "⛏️", "🚪", "🛗", "☄️", "🌌", "🛒")):
+    if "ازدهار الفراشات" in text and not text.startswith("🦋"):
+        text = "🦋 ازدهار الفراشات\n\n" + text
+    elif not text.startswith(("📢", "🚨", "✅", "🌊", "🦋", "⛏️", "🚪", "🛗", "☄️", "🌌", "🛒")):
         text = "📢 تنبيه حدث جديد\n\n" + text
     text += "\n\nالمصدر: عبد الله الحربي"
     return text
@@ -1301,11 +1328,19 @@ def forward_discord_alert(text, images, is_egg_alert=False):
                 if send_text(chat_id, message):
                     sent += 1
         else:
-            if send_text(chat_id, message):
-                sent += 1
-            if not is_egg_alert:
-                for image_url in images:
-                    send_photo(chat_id, image_url, "🖼️ صورة الحدث من المصدر")
+            # صورة ازدهار الفراشات تُدمج مع النص في رسالة واحدة وبحجم مصغر 96×96.
+            if "ازدهار الفراشات" in message and images:
+                if send_photo(chat_id, images[0], message, small_square=True):
+                    sent += 1
+                else:
+                    if send_text(chat_id, message):
+                        sent += 1
+            else:
+                if send_text(chat_id, message):
+                    sent += 1
+                if not is_egg_alert:
+                    for image_url in images:
+                        send_photo(chat_id, image_url, "🖼️ صورة الحدث من المصدر")
     log.info("Discord alert forwarded to %s Telegram destinations.", len(targets))
     return sent
 
