@@ -1126,12 +1126,6 @@ def extract_discord_embed_alerts(message):
             parts.append(clean_text(embed.title))
         if embed.description:
             parts.append(clean_text(embed.description))
-        if getattr(embed, "timestamp", None):
-            event_time = embed.timestamp.astimezone(
-                timezone(timedelta(hours=3))
-            ).strftime("%I:%M %p")
-            event_time = event_time.replace("AM", "صباحاً").replace("PM", "مساءً")
-            parts.append(f"وقت الظهور: {event_time} بتوقيت السعودية")
         for field in embed.fields:
             if field.name:
                 parts.append(clean_text(field.name))
