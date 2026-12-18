@@ -53,18 +53,29 @@ def analyze():
         dates.add(dt.date().isoformat())
 
     total = len(valid)
+    observed_dates = []
+    for item in events:
+        observed = _parse_spawned(item.get("observed_at"))
+        if observed:
+            observed_dates.append(observed)
+    observation_span_days = (
+        (max(observed_dates) - min(observed_dates)).total_seconds() / 86400
+        if len(observed_dates) >= 2 else 0
+    )
     ranked = sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))
-    enough_data = total >= 5 and len(dates) >= 3
+    # Wait for a full week of this bot's own collection before enabling predictions.
+    enough_data = total >= 5 and len(dates) >= 3 and observation_span_days >= 7
     top_hours = [hour for hour, count in ranked[:4]] if enough_data else []
     result = {
         "updated_at": datetime.now(RIYADH).isoformat(timespec="seconds"),
         "total_divine_records": len(events),
         "records_with_parseable_spawn_time": total,
         "distinct_spawn_dates": len(dates),
+        "observation_span_days": round(observation_span_days, 2),
         "hour_counts_saudi_time": {str(h): counts[h] for h in sorted(counts)},
         "top_watch_hours_saudi_time": top_hours,
         "prediction_ready": enough_data,
-        "minimum_sample_rule": "at least 5 timed Divine records across at least 3 dates",
+        "minimum_sample_rule": "at least 5 timed Divine records across at least 3 spawn dates and 7 days of bot-collected observations",
         "warning": "Historical frequency only; does not prove a fixed schedule or guarantee a spawn.",
     }
     tmp = PREDICTIONS_FILE + ".tmp"
