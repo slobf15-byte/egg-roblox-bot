@@ -995,8 +995,15 @@ def check_rare_eggs():
         broadcast(message)
         log.info("تم رصد ديفاين جديد: %s | %s", divine.get("name"), divine.get("biome"))
 
-    prediction = analyze_divine_patterns()
     riyadh_now = datetime.now(timezone(timedelta(hours=3)))
+    analysis_minute = riyadh_now.strftime("%Y-%m-%d %H:%M")
+    if (event_state.get("divine_last_analysis_minute") != analysis_minute
+            or new_divines):
+        prediction = analyze_divine_patterns()
+        event_state["divine_last_analysis_minute"] = analysis_minute
+        save_json(EVENT_STATE_FILE, event_state)
+    else:
+        prediction = load_json("divine_predictions.json", {})
     sent_predictions = set(event_state.get("divine_prediction_slots", []))
     prediction_key = f"divine-radar-{riyadh_now:%Y%m%d-%H}"
     if (prediction.get("prediction_ready")
