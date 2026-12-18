@@ -215,6 +215,7 @@ def load_storage():
     egg_state.setdefault("seen_octopus", [])
     event_state.setdefault("sent_slots", [])
     event_state.setdefault("live_events", {})
+    event_state.setdefault("announcements", {})
 
     discord_data = load_json(DISCORD_STATE_FILE, {"seen_messages": []})
     discord_seen = set(str(x) for x in discord_data.get("seen_messages", []))
@@ -408,6 +409,45 @@ def _card_arabic(text):
         return str(text)
 
 
+def create_secret_watch_announcement_card():
+    """Create a compact announcement graphic matching the pet information cards."""
+    width, height = 820, 430
+    card = Image.new("RGB", (width, height), "#111827")
+    draw = __import__("PIL.ImageDraw", fromlist=["ImageDraw"]).Draw(card)
+
+    font = None
+    for font_path in (
+        "DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
+    ):
+        try:
+            font = ImageFont.truetype(font_path, 25)
+            break
+        except OSError:
+            continue
+    if font is None:
+        font = ImageFont.load_default()
+    title_font = ImageFont.truetype(font.path, 34) if getattr(font, "path", None) else font
+
+    draw.rounded_rectangle((12, 12, width - 12, height - 12), radius=26,
+                           fill="#1f2937", outline="#374151", width=3)
+    draw.text((width - 42, 48), _card_arabic("🚨 إضافات جديدة إلى EGGSLOB"),
+              font=title_font, fill="#f9fafb", anchor="ra")
+    draw.text((width - 42, 112), _card_arabic("🏰 رصد فتح قلعة كرامبوس"),
+              font=font, fill="#e5e7eb", anchor="ra")
+    draw.text((width - 42, 176), _card_arabic("👹 متابعة الزعيم ومراحل المواجهة"),
+              font=font, fill="#e5e7eb", anchor="ra")
+    draw.text((width - 42, 240), _card_arabic("🎁 رصد الأكواد والهدايا السرية"),
+              font=font, fill="#e5e7eb", anchor="ra")
+    draw.text((width - 42, 342), _card_arabic("التنبيهات حسب ما يصل من مصدر Discord المتصل"),
+              font=font, fill="#9ca3af", anchor="ra")
+    output = BytesIO()
+    card.save(output, format="JPEG", quality=78, optimize=True)
+    output.seek(0)
+    return output
+
+
 def create_pet_info_card(details):
     """Create one Telegram image containing a small pet thumbnail beside its details."""
     width, height = 820, 430
@@ -540,6 +580,65 @@ def broadcast(message, image_url=None):
         else:
             failed.append(chat_id)
     return successes, failed
+
+
+def send_secret_watch_announcement_once():
+    """Publish the feature announcement once and persist the sent marker."""
+    announcement_key = "secret_watch_features_v1"
+    if event_state.get("announcements", {}).get(announcement_key):
+        return
+
+    targets = notification_targets()
+    if not targets:
+        log.warning("لم يُرسل إعلان الميزات الجديدة: لا توجد وجهة Telegram.")
+        return
+
+    caption = (
+        "🆕 تم إضافة تنبيهات جديدة إلى بوت EGGSLOB!\\n\\n"
+        "🏰 رصد فتح قلعة كرامبوس.\\n"
+        "👹 متابعة ظهور الزعيم ومراحل المواجهة.\\n"
+        "🎁 رصد الأكواد الجديدة والهدايا السرية.\\n\\n"
+        "📡 تصل التنبيهات عند رصد معلومات من مصدر Discord المتصل.\\n"
+        "⚠️ البلاغات غير المؤكدة سيتم تمييزها بوضوح."
+    )
+    successes = 0
+    try:
+        image_buffer = create_secret_watch_announcement_card()
+    except Exception:
+        log.exception("تعذر إنشاء صورة إعلان الميزات الجديدة")
+        image_buffer = None
+
+    for chat_id in targets:
+        try:
+            if image_buffer is None:
+                ok = send_text(chat_id, caption)
+            else:
+                image_buffer.seek(0)
+                response = session.post(
+                    f"{TELEGRAM_API}/sendPhoto",
+                    data={"chat_id": chat_id, "caption": caption},
+                    files={"photo": ("eggslob-new-features.jpg", image_buffer, "image/jpeg")},
+                    timeout=15,
+                )
+                response.raise_for_status()
+                result = response.json()
+                if not result.get("ok"):
+                    raise RuntimeError(f"Telegram API error: {result}")
+                ok = True
+            if ok:
+                successes += 1
+        except Exception as exc:
+            log.warning("تعذر إرسال إعلان الميزات الجديدة إلى %s: %s", chat_id, exc)
+
+    if successes:
+        event_state.setdefault("announcements", {})[announcement_key] = True
+        event_state["announcements"][announcement_key + "_sent_at"] = (
+            datetime.now(timezone(timedelta(hours=3))).isoformat()
+        )
+        save_json(EVENT_STATE_FILE, event_state)
+        log.info("تم إرسال إعلان الميزات الجديدة مرة واحدة إلى %s وجهات.", successes)
+    else:
+        log.warning("لم يصل إعلان الميزات الجديدة لأي وجهة؛ ستتم إعادة المحاولة لاحقاً.")
 
 
 def broadcast_two_photos(message, egg_image, pet_image):
@@ -1312,8 +1411,60 @@ def format_discord_event_alert(raw_text):
     text += "\n\nالمصدر: عبد الله الحربي"
     return text
 
+def format_secret_watch_alert(raw_text):
+    """Recognize the three requested secret-watch alert types in incoming Discord posts."""
+    raw = clean_text(raw_text)
+    low = raw.lower()
+
+    open_words = ("open", "opened", "unlock", "unlocked", "available", "دخلت", "فتحت", "فتح")
+    castle_words = ("krampus castle", "castle of krampus", "قلعة كرامبوس", "كرامبوس")
+    if any(term in low for term in castle_words) and any(word in low for word in open_words):
+        return (
+            "🏰 تم رصد فتح قلعة كرامبوس!\\n\\n"
+            "📍 الموقع: عالم الكريسماس\\n"
+            "🔎 الحالة: بلاغ فتح وارد من المصدر المتصل.\\n"
+            "⏰ وقت الرصد: " + datetime.now(timezone(timedelta(hours=3))).strftime("%Y/%m/%d - %I:%M:%S %p").replace("AM", "صباحاً").replace("PM", "مساءً") +
+            " بتوقيت السعودية\\n\\nالمصدر: Discord المتصل"
+        )
+
+    boss_context = ("krampus" in low or "كرامبوس" in raw) and any(
+        term in low for term in ("boss", "phase", "stage", "defeat", "defeated", "spawn", "زعيم", "مرحلة", "هزم")
+    )
+    if boss_context:
+        stage_match = re.search(r"\\b(?:phase|stage)\\s*[:#-]?\\s*(\\d+)\\b", raw, re.I)
+        stage = ("المرحلة: " + stage_match.group(1)) if stage_match else "المرحلة: لم يحددها المصدر"
+        return (
+            "👹 تنبيه مواجهة زعيم كرامبوس\\n\\n"
+            "⚔️ تم رصد تحديث متعلق بالزعيم.\\n"
+            f"📍 الموقع: قلعة كرامبوس\\n{stage}\\n"
+            "⏰ وقت الرصد: " + datetime.now(timezone(timedelta(hours=3))).strftime("%I:%M:%S %p").replace("AM", "صباحاً").replace("PM", "مساءً") +
+            " بتوقيت السعودية\\n\\n⚠️ تفاصيل المرحلة بحسب نص البلاغ الوارد.\\nالمصدر: Discord المتصل"
+        )
+
+    code_match = re.search(
+        r"(?:\\bcode\\b|كود)\\s*[:=：-]?\\s*([A-Z0-9_-]{3,24})",
+        raw, re.I
+    )
+    secret_gift = any(term in low for term in ("secret gift", "hidden gift", "mystery gift", "هدية سرية", "هدية مخفية"))
+    if code_match or secret_gift:
+        code = code_match.group(1).upper() if code_match else "لم يُذكر كود في البلاغ"
+        return (
+            "🎁 تم رصد كود أو هدية سرية جديدة!\\n\\n"
+            f"🎟️ الكود: {code}\\n"
+            "🎁 المكافأة: تُعرض عند توفر تفاصيل موثوقة.\\n"
+            "🔎 الحالة: بلاغ جديد من المصدر؛ الصلاحية لم تُؤكد تلقائياً.\\n"
+            "⏰ وقت الرصد: " + datetime.now(timezone(timedelta(hours=3))).strftime("%I:%M:%S %p").replace("AM", "صباحاً").replace("PM", "مساءً") +
+            " بتوقيت السعودية\\n\\nالمصدر: Discord المتصل"
+        )
+    return None
+
+
 def forward_discord_alert(text, images, is_egg_alert=False):
-    message = format_discord_egg_alert(text) if is_egg_alert else format_discord_event_alert(text)
+    watch_message = None if is_egg_alert else format_secret_watch_alert(text)
+    message = (
+        format_discord_egg_alert(text) if is_egg_alert
+        else (watch_message or format_discord_event_alert(text))
+    )
     sent = 0
     targets = notification_targets()
     if not targets:
@@ -1329,8 +1480,8 @@ def forward_discord_alert(text, images, is_egg_alert=False):
                 if send_text(chat_id, message):
                     sent += 1
         else:
-            # صورة ازدهار الفراشات تُدمج مع النص في رسالة واحدة وبحجم مصغر 96×96.
-            if "ازدهار الفراشات" in message and images:
+            # صور التنبيهات الخاصة تُدمج مع النص وبنفس مقاس صور الحيوانات المصغرة.
+            if (watch_message or "ازدهار الفراشات" in message) and images:
                 if send_photo(chat_id, images[0], message, small_square=True):
                     sent += 1
                 else:
@@ -1580,6 +1731,7 @@ def handle_updates():
 
 def main():
     load_storage()
+    send_secret_watch_announcement_once()
     start_discord_bridge()
 
     log.info("===================================")
