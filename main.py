@@ -1117,7 +1117,9 @@ def check_event_timers():
         sent.add(event["key"])
         log.info("تم إرسال التذكير: %s", event["key"])
 
-    # تم استبدال تنبيه الساعات الثابتة برادار يعتمد على سجل الظهورات الفعلي.\n\n    event_state["sent_slots"] = list(sent)[-MAX_SENT_EVENT_SLOTS:]
+    # تم استبدال تنبيه الساعات الثابتة برادار يعتمد على سجل الظهورات الفعلي.
+
+    event_state["sent_slots"] = list(sent)[-MAX_SENT_EVENT_SLOTS:]
     save_json(EVENT_STATE_FILE, event_state)
 
 
