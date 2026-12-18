@@ -410,7 +410,7 @@ def _card_arabic(text):
 
 
 def create_secret_watch_announcement_card():
-    """Create a compact announcement graphic matching the pet information cards."""
+    """Create a compact illustrated announcement with three small game-art thumbnails."""
     width, height = 820, 430
     card = Image.new("RGB", (width, height), "#111827")
     draw = __import__("PIL.ImageDraw", fromlist=["ImageDraw"]).Draw(card)
@@ -422,7 +422,7 @@ def create_secret_watch_announcement_card():
         "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
     ):
         try:
-            font = ImageFont.truetype(font_path, 25)
+            font = ImageFont.truetype(font_path, 23)
             break
         except OSError:
             continue
@@ -432,16 +432,62 @@ def create_secret_watch_announcement_card():
 
     draw.rounded_rectangle((12, 12, width - 12, height - 12), radius=26,
                            fill="#1f2937", outline="#374151", width=3)
-    draw.text((width - 42, 48), _card_arabic("🚨 إضافات جديدة إلى EGGSLOB"),
+    draw.text((width - 42, 48), _card_arabic("إضافات جديدة إلى EGGSLOB"),
               font=title_font, fill="#f9fafb", anchor="ra")
-    draw.text((width - 42, 112), _card_arabic("🏰 رصد فتح قلعة كرامبوس"),
+
+    # Official Roblox event artwork: Trade Hub/Krampus banner and Christmas World banner.
+    artwork_urls = [
+        "https://tr.rbxcdn.com/180DAY-6feec4b5c7e42bc83bb07067e4e85f9c/768/432/Image/Webp/noFilter",
+        "https://tr.rbxcdn.com/180DAY-05c86dbecad53298b3b57adb958454f2/768/432/Image/Webp/noFilter",
+    ]
+    artworks = []
+    for url in artwork_urls:
+        try:
+            response = session.get(url, timeout=12)
+            response.raise_for_status()
+            from PIL import Image as PILImage
+            source = PILImage.open(BytesIO(response.content)).convert("RGB")
+            artworks.append(source)
+        except Exception:
+            log.warning("تعذر تحميل صورة إعلان إحدى فعاليات الكريسماس")
+            artworks.append(None)
+
+    thumb_size = (116, 116)
+    slots = [
+        (width - 160, 104, "🎁 الهدايا"),
+        (width - 310, 104, "👹 الزعيم"),
+        (width - 460, 104, "🏰 القلعة"),
+    ]
+    # Gift/Trade Hub, Krampus boss, and Christmas castle/world artwork crops.
+    crop_specs = [
+        (0, (0.00, 0.05, 0.58, 0.95)),
+        (0, (0.48, 0.02, 1.00, 0.98)),
+        (1, (0.15, 0.02, 0.85, 0.98)),
+    ]
+    for (x, y, label), (art_index, box) in zip(slots, crop_specs):
+        source = artworks[art_index]
+        if source is not None:
+            left, top, right, bottom = box
+            crop = source.crop((
+                int(source.width * left), int(source.height * top),
+                int(source.width * right), int(source.height * bottom)
+            )).resize(thumb_size)
+            card.paste(crop, (x, y))
+            draw.rounded_rectangle((x, y, x + thumb_size[0], y + thumb_size[1]),
+                                   radius=12, outline="#9ca3af", width=2)
+        else:
+            draw.rounded_rectangle((x, y, x + thumb_size[0], y + thumb_size[1]),
+                                   radius=12, fill="#374151", outline="#9ca3af", width=2)
+            draw.text((x + 58, y + 58), "★", font=title_font, fill="#fbbf24", anchor="mm")
+        draw.text((x + 58, y + 134), _card_arabic(label),
+                  font=font, fill="#f9fafb", anchor="mm")
+
+    draw.text((width - 42, 292), _card_arabic("🏰 رصد فتح قلعة كرامبوس"),
               font=font, fill="#e5e7eb", anchor="ra")
-    draw.text((width - 42, 176), _card_arabic("👹 متابعة الزعيم ومراحل المواجهة"),
+    draw.text((width - 42, 334), _card_arabic("👹 متابعة الزعيم ومراحل المواجهة"),
               font=font, fill="#e5e7eb", anchor="ra")
-    draw.text((width - 42, 240), _card_arabic("🎁 رصد الأكواد والهدايا السرية"),
+    draw.text((width - 42, 376), _card_arabic("🎁 رصد الأكواد والهدايا السرية"),
               font=font, fill="#e5e7eb", anchor="ra")
-    draw.text((width - 42, 342), _card_arabic("التنبيهات حسب ما يصل من مصدر Discord المتصل"),
-              font=font, fill="#9ca3af", anchor="ra")
     output = BytesIO()
     card.save(output, format="JPEG", quality=78, optimize=True)
     output.seek(0)
