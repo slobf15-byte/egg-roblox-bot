@@ -594,11 +594,11 @@ def send_secret_watch_announcement_once():
         return
 
     caption = (
-        "🆕 تم إضافة تنبيهات جديدة إلى بوت EGGSLOB!\\n\\n"
-        "🏰 رصد فتح قلعة كرامبوس.\\n"
-        "👹 متابعة ظهور الزعيم ومراحل المواجهة.\\n"
-        "🎁 رصد الأكواد الجديدة والهدايا السرية.\\n\\n"
-        "📡 تصل التنبيهات عند رصد معلومات من مصدر Discord المتصل.\\n"
+        "🆕 تم إضافة تنبيهات جديدة إلى بوت EGGSLOB!\n\n"
+        "🏰 رصد فتح قلعة كرامبوس.\n"
+        "👹 متابعة ظهور الزعيم ومراحل المواجهة.\n"
+        "🎁 رصد الأكواد الجديدة والهدايا السرية.\n\n"
+        "📡 تصل التنبيهات عند رصد معلومات من مصدر Discord المتصل.\n"
         "⚠️ البلاغات غير المؤكدة سيتم تمييزها بوضوح."
     )
     successes = 0
@@ -1420,41 +1420,41 @@ def format_secret_watch_alert(raw_text):
     castle_words = ("krampus castle", "castle of krampus", "قلعة كرامبوس", "كرامبوس")
     if any(term in low for term in castle_words) and any(word in low for word in open_words):
         return (
-            "🏰 تم رصد فتح قلعة كرامبوس!\\n\\n"
-            "📍 الموقع: عالم الكريسماس\\n"
-            "🔎 الحالة: بلاغ فتح وارد من المصدر المتصل.\\n"
+            "🏰 تم رصد فتح قلعة كرامبوس!\n\n"
+            "📍 الموقع: عالم الكريسماس\n"
+            "🔎 الحالة: بلاغ فتح وارد من المصدر المتصل.\n"
             "⏰ وقت الرصد: " + datetime.now(timezone(timedelta(hours=3))).strftime("%Y/%m/%d - %I:%M:%S %p").replace("AM", "صباحاً").replace("PM", "مساءً") +
-            " بتوقيت السعودية\\n\\nالمصدر: Discord المتصل"
+            " بتوقيت السعودية\n\nالمصدر: Discord المتصل"
         )
 
     boss_context = ("krampus" in low or "كرامبوس" in raw) and any(
         term in low for term in ("boss", "phase", "stage", "defeat", "defeated", "spawn", "زعيم", "مرحلة", "هزم")
     )
     if boss_context:
-        stage_match = re.search(r"\\b(?:phase|stage)\\s*[:#-]?\\s*(\\d+)\\b", raw, re.I)
+        stage_match = re.search(r"\b(?:phase|stage)\s*[:#-]?\s*(\d+)\b", raw, re.I)
         stage = ("المرحلة: " + stage_match.group(1)) if stage_match else "المرحلة: لم يحددها المصدر"
         return (
-            "👹 تنبيه مواجهة زعيم كرامبوس\\n\\n"
-            "⚔️ تم رصد تحديث متعلق بالزعيم.\\n"
-            f"📍 الموقع: قلعة كرامبوس\\n{stage}\\n"
+            "👹 تنبيه مواجهة زعيم كرامبوس\n\n"
+            "⚔️ تم رصد تحديث متعلق بالزعيم.\n"
+            f"📍 الموقع: قلعة كرامبوس\n{stage}\n"
             "⏰ وقت الرصد: " + datetime.now(timezone(timedelta(hours=3))).strftime("%I:%M:%S %p").replace("AM", "صباحاً").replace("PM", "مساءً") +
-            " بتوقيت السعودية\\n\\n⚠️ تفاصيل المرحلة بحسب نص البلاغ الوارد.\\nالمصدر: Discord المتصل"
+            " بتوقيت السعودية\n\n⚠️ تفاصيل المرحلة بحسب نص البلاغ الوارد.\nالمصدر: Discord المتصل"
         )
 
     code_match = re.search(
-        r"(?:\\bcode\\b|كود)\\s*[:=：-]?\\s*([A-Z0-9_-]{3,24})",
+        r"(?:\bcode\b|كود)\s*[:=：-]?\s*([A-Z0-9_-]{3,24})",
         raw, re.I
     )
     secret_gift = any(term in low for term in ("secret gift", "hidden gift", "mystery gift", "هدية سرية", "هدية مخفية"))
     if code_match or secret_gift:
         code = code_match.group(1).upper() if code_match else "لم يُذكر كود في البلاغ"
         return (
-            "🎁 تم رصد كود أو هدية سرية جديدة!\\n\\n"
-            f"🎟️ الكود: {code}\\n"
-            "🎁 المكافأة: تُعرض عند توفر تفاصيل موثوقة.\\n"
-            "🔎 الحالة: بلاغ جديد من المصدر؛ الصلاحية لم تُؤكد تلقائياً.\\n"
+            "🎁 تم رصد كود أو هدية سرية جديدة!\n\n"
+            f"🎟️ الكود: {code}\n"
+            "🎁 المكافأة: تُعرض عند توفر تفاصيل موثوقة.\n"
+            "🔎 الحالة: بلاغ جديد من المصدر؛ الصلاحية لم تُؤكد تلقائياً.\n"
             "⏰ وقت الرصد: " + datetime.now(timezone(timedelta(hours=3))).strftime("%I:%M:%S %p").replace("AM", "صباحاً").replace("PM", "مساءً") +
-            " بتوقيت السعودية\\n\\nالمصدر: Discord المتصل"
+            " بتوقيت السعودية\n\nالمصدر: Discord المتصل"
         )
     return None
 
