@@ -123,7 +123,6 @@ EVENT_TITLES = {
     "lake_flood": "🌊 فيضان البحيرة",
     "butterfly_bloom": "🦋 ازدهار الفراشات",
     "slick_rick": "🛒 حدث سليك ريك",
-    "skyfall": "☄️ سقوط السماء",
     "cosmic_eclipse": "🌌 الكسوف الكوني",
     "christmas_mines": "⛏️ منجم الكريسماس",
     "mine_elevator": "🛗 فتح مصعد المنجم",
@@ -135,7 +134,6 @@ LIVE_EVENT_NAMES = {
     "lake_flood": ["Lake Flood", "Lake Flooding"],
     "butterfly_bloom": ["Butterfly Bloom"],
     "slick_rick": ["Slick Rick"],
-    "skyfall": ["Skyfall"],
     "cosmic_eclipse": ["Cosmic Eclipse"],
     "christmas_mines": ["Christmas Mines"],
     "mine_elevator": ["Mine Elevator", "Christmas Elevator", "Elevator Opening"],
@@ -902,15 +900,6 @@ def event_slots(now):
                 "⏱️ المدة المتداولة نحو 5 دقائق."
             ),
         })
-        events.append({
-            "key": f"skyfall-{now:%Y%m%d-%H%M}",
-            "title": "☄️ تذكير سقوط السماء",
-            "details": (
-                "بدأ موعد سقوط السماء المتوقع.\n"
-                "📍 أراضي العواصف\n"
-                "🕒 عند الدقيقة 00 و30 من كل ساعة."
-            ),
-        })
 
     if minute in (25, 55):
         events.append({
@@ -939,6 +928,25 @@ def check_event_timers():
         broadcast(message)
         sent.add(event["key"])
         log.info("تم إرسال التذكير: %s", event["key"])
+
+    # نوافذ ترقّب الديفاين الطبيعي حسب أوقات الرصد السابقة خلال آخر 7 أيام.
+    # التوقيت محلي للسعودية، ويُرسل تنبيه واحد فقط في كل نافذة.
+    riyadh_now = datetime.now(timezone(timedelta(hours=3)))
+    divine_watch_hours = (4, 5, 19, 21)
+    if riyadh_now.hour in divine_watch_hours:
+        divine_key = f"divine-watch-{riyadh_now:%Y%m%d-%H}"
+        if divine_key not in sent:
+            divine_message = (
+                "🔔 تنبيه ترقّب الديفاين\n\n"
+                "⏰ دخلنا الآن إحدى نوافذ الترقّب التقريبية لظهور ديفاين طبيعي في الأعشاش.\n\n"
+                "📡 يُنصح بمراقبة الأعشاش خلال هذه الفترة.\n\n"
+                "⚠️ تنبيه: هذا التوقيت مبني على رصد سابق وتقديرات تقريبية، "
+                "ولا يعني أن ظهور الديفاين مؤكد أو مضمون.\n\n"
+                "🥚 تابع التحديثات، فقد يظهر في أي وقت."
+            )
+            broadcast(divine_message)
+            sent.add(divine_key)
+            log.info("تم إرسال تنبيه ترقّب الديفاين للنافذة: %s", divine_key)
 
     event_state["sent_slots"] = list(sent)[-MAX_SENT_EVENT_SLOTS:]
     save_json(EVENT_STATE_FILE, event_state)
@@ -1263,7 +1271,6 @@ def format_discord_event_alert(raw_text):
         ("Tidal Surge", "موجة المد"),
         ("Slick Rick IS HERE", "💰🤑 سليك ريك – البائع وصل!"),
         ("Slick Rick", "سليك ريك"),
-        ("Skyfall", "سقوط السماء"),
         ("Event Started", "بدأ الحدث"),
         ("Event Ended", "انتهى الحدث"),
         ("has started", "بدأ"),
@@ -1477,7 +1484,6 @@ def events_help_text():
         "🐙 الأخطبوط: تنبيه مستقل عند ظهوره في سجل الحيوانات.\n\n"
         "⛏️ منجم الكريسماس والمصعد: تذكير عند الدقيقة 00 و30.\n"
         "🚪 بوابة المنجم: متابعة إشارات ظهورها من المصدر.\n"
-        "☄️ سقوط السماء: تذكير عند الدقيقة 00 و30.\n"
         "🌌 الكسوف الكوني: تذكير عند الدقيقة 25 و55.\n"
         "🌊 موجة المد الفضائية: متابعة إشارات الحدث من المصدر.\n"
         "🌊 فيضان البحيرة: متابعة إشارات الحدث من المصدر.\n"
@@ -1522,7 +1528,6 @@ def handle_updates():
                 "🛒 حدث سليك ريك.\n"
                 "⛏️ منجم الكريسماس والمصعد.\n"
                 "🚪 بوابة المنجم.\n"
-                "☄️ سقوط السماء.\n"
                 "🌌 الكسوف الكوني.\n\n"
                 "/events - جدول الأحداث\n"
                 "/status - حالة البوت\n"
