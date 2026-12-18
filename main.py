@@ -18,6 +18,7 @@ from bs4 import BeautifulSoup
 from divine_spawn_tracker import record_divine_history
 from divine_cycle_monitor import record_source_poll
 from divine_pattern_analyzer import analyze as analyze_divine_patterns
+from divine_database import enabled as divine_db_enabled, database_status as divine_db_status
 
 # =========================================================
 # EGGSLOB BOT - نسخة محسنة لتنبيهات البيوض
@@ -1655,6 +1656,16 @@ def handle_updates():
 
 def main():
     load_storage()
+    if divine_db_enabled():
+        db_status = divine_db_status()
+        log.info(
+            "DIVINE_STORAGE status=connected spawns=%s source_polls=%s latest_observed_at=%s",
+            db_status.get("spawn_records"),
+            db_status.get("source_polls"),
+            db_status.get("latest_observed_at"),
+        )
+    else:
+        log.warning("DIVINE_STORAGE status=local_json DATABASE_URL is not configured")
     start_discord_bridge()
 
     log.info("===================================")
