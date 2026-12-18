@@ -49,10 +49,29 @@ def analyze():
 
     counts = {}
     dates = set()
+    by_pet = {}
+    by_biome = {}
     for item, dt in valid:
         hour = dt.hour
         counts[hour] = counts.get(hour, 0) + 1
         dates.add(dt.date().isoformat())
+        pet_name = str(item.get("name") or "غير معروف")
+        biome_name = str(item.get("biome") or "غير محددة")
+        by_pet[pet_name] = by_pet.get(pet_name, 0) + 1
+        by_biome[biome_name] = by_biome.get(biome_name, 0) + 1
+
+    ordered_times = sorted(dt for _, dt in valid)
+    intervals_hours = [
+        (ordered_times[i] - ordered_times[i - 1]).total_seconds() / 3600
+        for i in range(1, len(ordered_times))
+    ]
+    interval_summary = {
+        "count": len(intervals_hours),
+        "average_hours": round(sum(intervals_hours) / len(intervals_hours), 2)
+        if intervals_hours else None,
+        "minimum_hours": round(min(intervals_hours), 2) if intervals_hours else None,
+        "maximum_hours": round(max(intervals_hours), 2) if intervals_hours else None,
+    }
 
     total = len(valid)
     # Measure the bot's own collection window from minute-level source polls,
@@ -82,6 +101,9 @@ def analyze():
         "distinct_spawn_dates": len(dates),
         "observation_span_days": round(observation_span_days, 2),
         "hour_counts_saudi_time": {str(h): counts[h] for h in sorted(counts)},
+        "divine_counts_by_pet": by_pet,
+        "divine_counts_by_biome": by_biome,
+        "intervals_between_recorded_divines_hours": interval_summary,
         "top_watch_hours_saudi_time": top_hours,
         "prediction_ready": enough_data,
         "minimum_sample_rule": "at least 5 timed Divine records across at least 3 spawn dates and 7 days of bot-collected observations",
