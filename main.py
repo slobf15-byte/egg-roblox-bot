@@ -984,12 +984,12 @@ def check_rare_eggs():
     new_divines = record_divine_history(records)
     for divine in new_divines:
         message = (
-            "🚨 تم رصد ظهور ديفاين جديد!\\n\\n"
-            f"🥚 الحيوان: {divine.get('name', 'غير معروف')}\\n"
-            f"📍 المنطقة: {translate_biome(divine.get('biome'))}\\n"
-            f"🕒 وقت الظهور في المصدر: {divine.get('spawned', 'غير متوفر')}\\n"
-            f"🛰️ وقت اكتشافه: {divine.get('observed_at', 'غير متوفر')}\\n\\n"
-            "✅ هذا تنبيه رصد من سجل الظهورات، وليس توقعًا.\\n"
+            "🚨 تم رصد ظهور ديفاين جديد!\n\n"
+            f"🥚 الحيوان: {divine.get('name', 'غير معروف')}\n"
+            f"📍 المنطقة: {translate_biome(divine.get('biome'))}\n"
+            f"🕒 وقت الظهور في المصدر: {divine.get('spawned', 'غير متوفر')}\n"
+            f"🛰️ وقت اكتشافه: {divine.get('observed_at', 'غير متوفر')}\n\n"
+            "✅ هذا تنبيه رصد من سجل الظهورات، وليس توقعًا.\n"
             "⚠️ قد يكون البلاغ من سيرفر آخر."
         )
         broadcast(message)
@@ -1003,10 +1003,10 @@ def check_rare_eggs():
             and riyadh_now.hour in prediction.get("top_watch_hours_saudi_time", [])
             and prediction_key not in sent_predictions):
         watch_message = (
-            "🔮 رادار الديفاين — نافذة ترقّب إحصائية\\n\\n"
-            f"⏰ الساعة الحالية: {riyadh_now:%I %p} بتوقيت السعودية\\n"
-            f"📊 السجلات المحللة: {prediction.get('records_with_parseable_spawn_time', 0)}\\n"
-            "📡 هذه الساعة من أكثر الساعات تكرارًا في السجل المتاح.\\n\\n"
+            "🔮 رادار الديفاين — نافذة ترقّب إحصائية\n\n"
+            f"⏰ الساعة الحالية: {riyadh_now:%I %p} بتوقيت السعودية\n"
+            f"📊 السجلات المحللة: {prediction.get('records_with_parseable_spawn_time', 0)}\n"
+            "📡 هذه الساعة من أكثر الساعات تكرارًا في السجل المتاح.\n\n"
             "⚠️ هذا تحليل تاريخي وليس موعدًا مؤكدًا أو ضمانًا لنزول ديفاين."
         )
         broadcast(watch_message)
