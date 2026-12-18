@@ -15,6 +15,10 @@ import requests
 import discord
 from bs4 import BeautifulSoup
 
+from divine_spawn_tracker import record_divine_history
+from divine_cycle_monitor import record_source_poll
+from divine_pattern_analyzer import analyze as analyze_divine_patterns
+
 # =========================================================
 # EGGSLOB BOT - نسخة محسنة لتنبيهات البيوض
 # =========================================================
@@ -972,6 +976,45 @@ def check_rare_eggs():
     global egg_state
 
     records = get_history()
+    if records is None:
+        records = []
+
+    # The public history endpoint is polled, but it does not expose every egg reset.
+    record_source_poll(records)
+    new_divines = record_divine_history(records)
+    for divine in new_divines:
+        message = (
+            "🚨 تم رصد ظهور ديفاين جديد!\\n\\n"
+            f"🥚 الحيوان: {divine.get('name', 'غير معروف')}\\n"
+            f"📍 المنطقة: {translate_biome(divine.get('biome'))}\\n"
+            f"🕒 وقت الظهور في المصدر: {divine.get('spawned', 'غير متوفر')}\\n"
+            f"🛰️ وقت اكتشافه: {divine.get('observed_at', 'غير متوفر')}\\n\\n"
+            "✅ هذا تنبيه رصد من سجل الظهورات، وليس توقعًا.\\n"
+            "⚠️ قد يكون البلاغ من سيرفر آخر."
+        )
+        broadcast(message)
+        log.info("تم رصد ديفاين جديد: %s | %s", divine.get("name"), divine.get("biome"))
+
+    prediction = analyze_divine_patterns()
+    riyadh_now = datetime.now(timezone(timedelta(hours=3)))
+    sent_predictions = set(event_state.get("divine_prediction_slots", []))
+    prediction_key = f"divine-radar-{riyadh_now:%Y%m%d-%H}"
+    if (prediction.get("prediction_ready")
+            and riyadh_now.hour in prediction.get("top_watch_hours_saudi_time", [])
+            and prediction_key not in sent_predictions):
+        watch_message = (
+            "🔮 رادار الديفاين — نافذة ترقّب إحصائية\\n\\n"
+            f"⏰ الساعة الحالية: {riyadh_now:%I %p} بتوقيت السعودية\\n"
+            f"📊 السجلات المحللة: {prediction.get('records_with_parseable_spawn_time', 0)}\\n"
+            "📡 هذه الساعة من أكثر الساعات تكرارًا في السجل المتاح.\\n\\n"
+            "⚠️ هذا تحليل تاريخي وليس موعدًا مؤكدًا أو ضمانًا لنزول ديفاين."
+        )
+        broadcast(watch_message)
+        sent_predictions.add(prediction_key)
+        event_state["divine_prediction_slots"] = sorted(sent_predictions)[-500:]
+        save_json(EVENT_STATE_FILE, event_state)
+        log.info("تم إرسال تنبيه رادار الديفاين: %s", prediction_key)
+
     if not records:
         log.info("لا توجد سجلات متاحة في هذه الدورة")
         return
@@ -1074,26 +1117,7 @@ def check_event_timers():
         sent.add(event["key"])
         log.info("تم إرسال التذكير: %s", event["key"])
 
-    # نوافذ ترقّب الديفاين الطبيعي حسب أوقات الرصد السابقة خلال آخر 7 أيام.
-    # التوقيت محلي للسعودية، ويُرسل تنبيه واحد فقط في كل نافذة.
-    riyadh_now = datetime.now(timezone(timedelta(hours=3)))
-    divine_watch_hours = (4, 5, 19, 21)
-    if riyadh_now.hour in divine_watch_hours:
-        divine_key = f"divine-watch-{riyadh_now:%Y%m%d-%H}"
-        if divine_key not in sent:
-            divine_message = (
-                "🔔 تنبيه ترقّب الديفاين\n\n"
-                "⏰ دخلنا الآن إحدى نوافذ الترقّب التقريبية لظهور ديفاين طبيعي في الأعشاش.\n\n"
-                "📡 يُنصح بمراقبة الأعشاش خلال هذه الفترة.\n\n"
-                "⚠️ تنبيه: هذا التوقيت مبني على رصد سابق وتقديرات تقريبية، "
-                "ولا يعني أن ظهور الديفاين مؤكد أو مضمون.\n\n"
-                "🥚 تابع التحديثات، فقد يظهر في أي وقت."
-            )
-            broadcast(divine_message)
-            sent.add(divine_key)
-            log.info("تم إرسال تنبيه ترقّب الديفاين للنافذة: %s", divine_key)
-
-    event_state["sent_slots"] = list(sent)[-MAX_SENT_EVENT_SLOTS:]
+    # تم استبدال تنبيه الساعات الثابتة برادار يعتمد على سجل الظهورات الفعلي.\n\n    event_state["sent_slots"] = list(sent)[-MAX_SENT_EVENT_SLOTS:]
     save_json(EVENT_STATE_FILE, event_state)
 
 
