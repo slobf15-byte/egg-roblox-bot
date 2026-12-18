@@ -5,6 +5,7 @@ from datetime import datetime, timezone, timedelta
 
 HISTORY_FILE = os.getenv("DIVINE_HISTORY_FILE", "divine_spawn_history.json")
 PREDICTIONS_FILE = os.getenv("DIVINE_PREDICTIONS_FILE", "divine_predictions.json")
+CYCLE_FILE = os.getenv("DIVINE_CYCLE_FILE", "divine_cycle_observations.json")
 RIYADH = timezone(timedelta(hours=3))
 
 
@@ -23,7 +24,8 @@ def _parse_spawned(value):
             pass
     for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M",
                 "%Y/%m/%d %H:%M:%S", "%Y/%m/%d - %I:%M:%S %p",
-                "%d/%m/%Y %H:%M:%S"):
+                "%d/%m/%Y %H:%M:%S", "%b %d, %Y %H:%M UTC",
+                "%d %b %Y %H:%M UTC", "%b %d %Y %H:%M:%S"):
         try:
             return datetime.strptime(value, fmt).replace(tzinfo=RIYADH)
         except ValueError:
@@ -53,14 +55,21 @@ def analyze():
         dates.add(dt.date().isoformat())
 
     total = len(valid)
-    observed_dates = []
-    for item in events:
-        observed = _parse_spawned(item.get("observed_at"))
-        if observed:
-            observed_dates.append(observed)
+    # Measure the bot's own collection window from minute-level source polls,
+    # not from Divine appearances (which may be sparse).
+    poll_times = []
+    try:
+        with open(CYCLE_FILE, "r", encoding="utf-8") as f:
+            cycle_data = json.load(f)
+        for poll in cycle_data.get("polls", []):
+            checked = _parse_spawned(poll.get("checked_at"))
+            if checked:
+                poll_times.append(checked)
+    except (OSError, ValueError, TypeError):
+        pass
     observation_span_days = (
-        (max(observed_dates) - min(observed_dates)).total_seconds() / 86400
-        if len(observed_dates) >= 2 else 0
+        (max(poll_times) - min(poll_times)).total_seconds() / 86400
+        if len(poll_times) >= 2 else 0
     )
     ranked = sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))
     # Wait for a full week of this bot's own collection before enabling predictions.
