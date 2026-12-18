@@ -29,6 +29,8 @@ def initialize_database():
     global _SCHEMA_READY
     if not enabled():
         return {"enabled": False, "reason": "DATABASE_URL missing"}
+    if _SCHEMA_READY:
+        return {"enabled": True, "schema_ready": True}
     with _connect() as conn:
         conn.execute("""
             CREATE TABLE IF NOT EXISTS divine_spawns (
