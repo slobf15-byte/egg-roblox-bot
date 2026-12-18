@@ -116,6 +116,9 @@ def analyze():
         "minimum_sample_rule": "at least 5 timed Divine records across at least 3 spawn dates and 7 days of bot-collected observations",
         "warning": "Historical frequency only; does not prove a fixed schedule or guarantee a spawn.",
     }
+    if divine_database.enabled():
+        divine_database.save_prediction_snapshot(result)
+
     tmp = PREDICTIONS_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, indent=2)
