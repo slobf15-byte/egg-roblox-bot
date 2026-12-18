@@ -219,8 +219,6 @@ def load_storage():
     egg_state.setdefault("seen_octopus", [])
     event_state.setdefault("sent_slots", [])
     event_state.setdefault("live_events", {})
-    event_state.setdefault("announcements", {})
-
     discord_data = load_json(DISCORD_STATE_FILE, {"seen_messages": []})
     discord_seen = set(str(x) for x in discord_data.get("seen_messages", []))
 
@@ -404,100 +402,6 @@ def send_photo(chat_id, image_url, caption, small_square=False):
         return send_text(chat_id, caption)
 
 
-def _card_arabic(text):
-    try:
-        import arabic_reshaper
-        from bidi.algorithm import get_display
-        return get_display(arabic_reshaper.reshape(str(text)))
-    except Exception:
-        return str(text)
-
-
-def create_secret_watch_announcement_card():
-    """Create a compact illustrated announcement with three small game-art thumbnails."""
-    width, height = 820, 430
-    card = Image.new("RGB", (width, height), "#111827")
-    draw = __import__("PIL.ImageDraw", fromlist=["ImageDraw"]).Draw(card)
-
-    font = None
-    for font_path in (
-        "DejaVuSans.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
-    ):
-        try:
-            font = ImageFont.truetype(font_path, 23)
-            break
-        except OSError:
-            continue
-    if font is None:
-        font = ImageFont.load_default()
-    title_font = ImageFont.truetype(font.path, 34) if getattr(font, "path", None) else font
-
-    draw.rounded_rectangle((12, 12, width - 12, height - 12), radius=26,
-                           fill="#1f2937", outline="#374151", width=3)
-    draw.text((width - 42, 48), _card_arabic("إضافات جديدة إلى EGGSLOB"),
-              font=title_font, fill="#f9fafb", anchor="ra")
-
-    # Official Roblox event artwork: Trade Hub/Krampus banner and Christmas World banner.
-    artwork_urls = [
-        "https://tr.rbxcdn.com/180DAY-6feec4b5c7e42bc83bb07067e4e85f9c/768/432/Image/Webp/noFilter",
-        "https://tr.rbxcdn.com/180DAY-05c86dbecad53298b3b57adb958454f2/768/432/Image/Webp/noFilter",
-    ]
-    artworks = []
-    for url in artwork_urls:
-        try:
-            response = session.get(url, timeout=12)
-            response.raise_for_status()
-            from PIL import Image as PILImage
-            source = PILImage.open(BytesIO(response.content)).convert("RGB")
-            artworks.append(source)
-        except Exception:
-            log.warning("تعذر تحميل صورة إعلان إحدى فعاليات الكريسماس")
-            artworks.append(None)
-
-    thumb_size = (116, 116)
-    slots = [
-        (width - 160, 104, "🎁 الهدايا"),
-        (width - 310, 104, "👹 الزعيم"),
-        (width - 460, 104, "🏰 القلعة"),
-    ]
-    # Gift/Trade Hub, Krampus boss, and Christmas castle/world artwork crops.
-    crop_specs = [
-        (0, (0.00, 0.05, 0.58, 0.95)),
-        (0, (0.48, 0.02, 1.00, 0.98)),
-        (1, (0.15, 0.02, 0.85, 0.98)),
-    ]
-    for (x, y, label), (art_index, box) in zip(slots, crop_specs):
-        source = artworks[art_index]
-        if source is not None:
-            left, top, right, bottom = box
-            crop = source.crop((
-                int(source.width * left), int(source.height * top),
-                int(source.width * right), int(source.height * bottom)
-            )).resize(thumb_size)
-            card.paste(crop, (x, y))
-            draw.rounded_rectangle((x, y, x + thumb_size[0], y + thumb_size[1]),
-                                   radius=12, outline="#9ca3af", width=2)
-        else:
-            draw.rounded_rectangle((x, y, x + thumb_size[0], y + thumb_size[1]),
-                                   radius=12, fill="#374151", outline="#9ca3af", width=2)
-            draw.text((x + 58, y + 58), "★", font=title_font, fill="#fbbf24", anchor="mm")
-        draw.text((x + 58, y + 134), _card_arabic(label),
-                  font=font, fill="#f9fafb", anchor="mm")
-
-    draw.text((width - 42, 292), _card_arabic("🏰 رصد فتح قلعة كرامبوس"),
-              font=font, fill="#e5e7eb", anchor="ra")
-    draw.text((width - 42, 334), _card_arabic("👹 متابعة الزعيم ومراحل المواجهة"),
-              font=font, fill="#e5e7eb", anchor="ra")
-    draw.text((width - 42, 376), _card_arabic("🎁 رصد الأكواد والهدايا السرية"),
-              font=font, fill="#e5e7eb", anchor="ra")
-    output = BytesIO()
-    card.save(output, format="JPEG", quality=78, optimize=True)
-    output.seek(0)
-    return output
-
-
 def create_pet_info_card(details):
     """Create one Telegram image containing a small pet thumbnail beside its details."""
     width, height = 820, 430
@@ -630,65 +534,6 @@ def broadcast(message, image_url=None):
         else:
             failed.append(chat_id)
     return successes, failed
-
-
-def send_secret_watch_announcement_once():
-    """Publish the feature announcement once and persist the sent marker."""
-    announcement_key = "secret_watch_features_v2"
-    if event_state.get("announcements", {}).get(announcement_key):
-        return
-
-    targets = notification_targets()
-    if not targets:
-        log.warning("لم يُرسل إعلان الميزات الجديدة: لا توجد وجهة Telegram.")
-        return
-
-    caption = (
-        "🆕 تم إضافة تنبيهات جديدة إلى بوت EGGSLOB!\n\n"
-        "🏰 رصد فتح قلعة كرامبوس.\n"
-        "👹 متابعة ظهور الزعيم ومراحل المواجهة.\n"
-        "🎁 رصد الأكواد الجديدة والهدايا السرية.\n\n"
-        "📡 تصل التنبيهات عند رصد معلومات من مصدر Discord المتصل.\n"
-        "⚠️ البلاغات غير المؤكدة سيتم تمييزها بوضوح."
-    )
-    successes = 0
-    try:
-        image_buffer = create_secret_watch_announcement_card()
-    except Exception:
-        log.exception("تعذر إنشاء صورة إعلان الميزات الجديدة")
-        image_buffer = None
-
-    for chat_id in targets:
-        try:
-            if image_buffer is None:
-                ok = send_text(chat_id, caption)
-            else:
-                image_buffer.seek(0)
-                response = session.post(
-                    f"{TELEGRAM_API}/sendPhoto",
-                    data={"chat_id": chat_id, "caption": caption},
-                    files={"photo": ("eggslob-new-features.jpg", image_buffer, "image/jpeg")},
-                    timeout=15,
-                )
-                response.raise_for_status()
-                result = response.json()
-                if not result.get("ok"):
-                    raise RuntimeError(f"Telegram API error: {result}")
-                ok = True
-            if ok:
-                successes += 1
-        except Exception as exc:
-            log.warning("تعذر إرسال إعلان الميزات الجديدة إلى %s: %s", chat_id, exc)
-
-    if successes:
-        event_state.setdefault("announcements", {})[announcement_key] = True
-        event_state["announcements"][announcement_key + "_sent_at"] = (
-            datetime.now(timezone(timedelta(hours=3))).isoformat()
-        )
-        save_json(EVENT_STATE_FILE, event_state)
-        log.info("تم إرسال إعلان الميزات الجديدة مرة واحدة إلى %s وجهات.", successes)
-    else:
-        log.warning("لم يصل إعلان الميزات الجديدة لأي وجهة؛ ستتم إعادة المحاولة لاحقاً.")
 
 
 def broadcast_two_photos(message, egg_image, pet_image):
@@ -1810,7 +1655,6 @@ def handle_updates():
 
 def main():
     load_storage()
-    send_secret_watch_announcement_once()
     start_discord_bridge()
 
     log.info("===================================")
