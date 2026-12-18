@@ -89,6 +89,9 @@ def record_divines(records, is_divine, record_id, clean):
             "SELECT state_value FROM divine_app_state WHERE state_key = 'divine_seed_initialized'"
         ).fetchone()
         is_seed_run = seeded is None
+        # Do not mark initialization complete after an empty/failed source read.
+        if is_seed_run and not records:
+            return []
         for record in records or []:
             if not isinstance(record, dict) or not is_divine(record):
                 continue
