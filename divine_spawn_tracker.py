@@ -6,6 +6,7 @@ reset. This module never invents failed cycles or claims to see private server s
 import hashlib
 import json
 import os
+import divine_database
 from datetime import datetime, timezone, timedelta
 
 HISTORY_FILE = os.getenv("DIVINE_HISTORY_FILE", "divine_spawn_history.json")
@@ -70,7 +71,12 @@ def _save(data):
 
 
 def record_divine_history(records):
-    """Persist Divine records; first run seeds old rows without sending alerts."""
+    """Persist Divine records in PostgreSQL when configured; JSON is local-dev fallback."""
+    if divine_database.enabled():
+        divine_database.initialize_database()
+        return divine_database.record_divines(records, _is_divine, _record_id, _clean)
+
+    # Local development fallback only. On hosting, DATABASE_URL errors never fall back.
     data = _load()
     known = {str(x.get("id")) for x in data["events"]}
     changed = not data["initialized"]
@@ -102,6 +108,9 @@ def record_divine_history(records):
         _save(data)
     return newly_observed
 
-
 def load_divine_history():
+    if divine_database.enabled():
+        divine_database.initialize_database()
+        history, _ = divine_database.load_observations()
+        return {"initialized": True, **history}
     return _load()

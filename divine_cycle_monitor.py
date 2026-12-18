@@ -4,6 +4,7 @@ The current live-history endpoint exposes rare-spawn records, not every egg rese
 """
 import json
 import os
+import divine_database
 from datetime import datetime, timezone, timedelta
 
 FILE = os.getenv("DIVINE_CYCLE_FILE", "divine_cycle_observations.json")
@@ -12,6 +13,12 @@ RIYADH = timezone(timedelta(hours=3))
 
 def record_source_poll(records):
     now = datetime.now(RIYADH)
+    if divine_database.enabled():
+        divine_database.initialize_database()
+        divine_database.record_source_poll(records, now)
+        return
+
+    # Local development fallback only.
     try:
         with open(FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
@@ -20,7 +27,6 @@ def record_source_poll(records):
     except (OSError, ValueError, TypeError):
         data = {"polls": []}
 
-    # Keep at most one observation per minute to avoid filling disk every 10 seconds.
     minute_key = now.strftime("%Y-%m-%d %H:%M")
     polls = data.setdefault("polls", [])
     if not polls or polls[-1].get("minute") != minute_key:

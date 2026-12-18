@@ -1,6 +1,7 @@
 """Analyze recorded Divine spawn times; predictions are advisory, not guarantees."""
 import json
 import os
+import divine_database
 from datetime import datetime, timezone, timedelta
 
 HISTORY_FILE = os.getenv("DIVINE_HISTORY_FILE", "divine_spawn_history.json")
@@ -34,11 +35,16 @@ def _parse_spawned(value):
 
 
 def analyze():
-    try:
-        with open(HISTORY_FILE, "r", encoding="utf-8") as f:
-            history = json.load(f)
-    except (OSError, ValueError, TypeError):
-        history = {"events": []}
+    if divine_database.enabled():
+        divine_database.initialize_database()
+        history, cycle_data = divine_database.load_observations()
+    else:
+        try:
+            with open(HISTORY_FILE, "r", encoding="utf-8") as f:
+                history = json.load(f)
+        except (OSError, ValueError, TypeError):
+            history = {"events": []}
+        cycle_data = None
 
     events = history.get("events", []) if isinstance(history, dict) else []
     valid = []
@@ -77,15 +83,16 @@ def analyze():
     # Measure the bot's own collection window from minute-level source polls,
     # not from Divine appearances (which may be sparse).
     poll_times = []
-    try:
-        with open(CYCLE_FILE, "r", encoding="utf-8") as f:
-            cycle_data = json.load(f)
-        for poll in cycle_data.get("polls", []):
-            checked = _parse_spawned(poll.get("checked_at"))
-            if checked:
-                poll_times.append(checked)
-    except (OSError, ValueError, TypeError):
-        pass
+    if cycle_data is None:
+        try:
+            with open(CYCLE_FILE, "r", encoding="utf-8") as f:
+                cycle_data = json.load(f)
+        except (OSError, ValueError, TypeError):
+            cycle_data = {"polls": []}
+    for poll in cycle_data.get("polls", []):
+        checked = _parse_spawned(poll.get("checked_at"))
+        if checked:
+            poll_times.append(checked)
     observation_span_days = (
         (max(poll_times) - min(poll_times)).total_seconds() / 86400
         if len(poll_times) >= 2 else 0
@@ -109,6 +116,9 @@ def analyze():
         "minimum_sample_rule": "at least 5 timed Divine records across at least 3 spawn dates and 7 days of bot-collected observations",
         "warning": "Historical frequency only; does not prove a fixed schedule or guarantee a spawn.",
     }
+    if divine_database.enabled():
+        divine_database.save_prediction_snapshot(result)
+
     tmp = PREDICTIONS_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, indent=2)
