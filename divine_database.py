@@ -53,6 +53,13 @@ def initialize_database():
             )
         """)
         conn.execute("""
+            CREATE TABLE IF NOT EXISTS divine_prediction_snapshots (
+                id BIGSERIAL PRIMARY KEY,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                payload JSONB NOT NULL
+            )
+        """)
+        conn.execute("""
             CREATE TABLE IF NOT EXISTS divine_app_state (
                 state_key TEXT PRIMARY KEY,
                 state_value TEXT NOT NULL,
@@ -188,3 +195,21 @@ def load_observations():
 
 def database_status():
     return initialize_database()
+
+
+
+def save_prediction_snapshot(payload):
+    """Keep generated analysis durable as well as reproducible from raw observations."""
+    with _connect() as conn:
+        conn.execute(
+            "INSERT INTO divine_prediction_snapshots (payload) VALUES (%s)",
+            (Jsonb(payload),),
+        )
+
+
+def load_latest_prediction_snapshot():
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT payload FROM divine_prediction_snapshots ORDER BY created_at DESC LIMIT 1"
+        ).fetchone()
+    return row[0] if row else None
