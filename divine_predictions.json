@@ -1,0 +1,9 @@
+{
+  "prediction_ready": false,
+  "total_divine_records": 0,
+  "records_with_parseable_spawn_time": 0,
+  "distinct_spawn_dates": 0,
+  "hour_counts_saudi_time": {},
+  "top_watch_hours_saudi_time": [],
+  "warning": "Insufficient data. Predictions are historical estimates, not guarantees."
+}
