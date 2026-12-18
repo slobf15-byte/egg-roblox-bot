@@ -630,7 +630,7 @@ def broadcast(message, image_url=None):
 
 def send_secret_watch_announcement_once():
     """Publish the feature announcement once and persist the sent marker."""
-    announcement_key = "secret_watch_features_v1"
+    announcement_key = "secret_watch_features_v2"
     if event_state.get("announcements", {}).get(announcement_key):
         return
 
