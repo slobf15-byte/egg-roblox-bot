@@ -19,6 +19,15 @@ def _clean(value):
 def _is_divine(record):
     rarity = _clean(record.get("rarity")).lower()
     name = _clean(record.get("name")).lower()
+    raw = record.get("raw") if isinstance(record.get("raw"), dict) else {}
+    source_text = " ".join(
+        _clean(raw.get(key)) for key in
+        ("source", "method", "obtain", "obtained_from", "category", "type", "origin")
+    ).lower()
+    excluded = ("fish", "fishing", "صيد", "دمج", "fusion", "fuse",
+                "event", "حدث", "gift", "هدية", "trade", "تداول", "shop", "متجر")
+    if any(term in source_text for term in excluded):
+        return False
     return any(x in rarity for x in ("divine", "إلهي", "إلهية", "ديفاين")) or any(
         x in name for x in ("divine", "ديفاين")
     )
