@@ -73,6 +73,7 @@ def record_divine_history(records):
     """Persist Divine records; first run seeds old rows without sending alerts."""
     data = _load()
     known = {str(x.get("id")) for x in data["events"]}
+    changed = not data["initialized"]
     divines = [r for r in (records or []) if isinstance(r, dict) and _is_divine(r)]
     newly_observed = []
 
@@ -90,13 +91,15 @@ def record_divine_history(records):
             "source": "live_history",
         }
         data["events"].append(item)
+        changed = True
         known.add(rid)
         if data["initialized"]:
             newly_observed.append(item)
 
     data["initialized"] = True
     data["events"] = data["events"][-10000:]
-    _save(data)
+    if changed:
+        _save(data)
     return newly_observed
 
 
