@@ -1477,7 +1477,7 @@ def forward_discord_alert(text, images, is_egg_alert=False):
                     sent += 1
         else:
             # صور التنبيهات الخاصة تُدمج مع النص وبنفس مقاس صور الحيوانات المصغرة.
-            if (watch_message or "ازدهار الفراشات" in message) and images:
+            if (watch_message or "ازدهار الفراشات" in message or "سليك ريك" in message) and images:
                 if send_photo(chat_id, images[0], message, small_square=True):
                     sent += 1
                 else:
