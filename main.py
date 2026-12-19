@@ -728,7 +728,7 @@ def enrich_history_rarity(records):
             rarity = extract_rarity_from_text(page_text)
             biome = None
             for candidate in BIOME_SPEEDS:
-                if re.search(r"(?<!\\w)" + re.escape(candidate) + r"(?!\\w)", page_text, re.I):
+                if re.search(r"(?<!\w)" + re.escape(candidate) + r"(?!\w)", page_text, re.I):
                     biome = candidate
                     break
             return url, {
