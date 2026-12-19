@@ -692,6 +692,77 @@ def get_history():
         return []
 
 
+# Cache pet profile rarity so the live-history poll does not refetch
+# the same profile pages on every 10-second cycle.
+PET_RARITY_CACHE_FILE = "pet_rarity_cache.json"
+PET_RARITY_CACHE_TTL = 24 * 60 * 60
+
+
+def enrich_history_rarity(records):
+    cache = load_json(PET_RARITY_CACHE_FILE, {})
+    if not isinstance(cache, dict):
+        cache = {}
+    now = time.time()
+    pending = {}
+
+    for record in records or []:
+        if not isinstance(record, dict) or rarity_key(record.get("rarity")):
+            continue
+        url = clean_text(record.get("url"))
+        if not url:
+            continue
+        entry = cache.get(url)
+        if isinstance(entry, dict) and now - float(entry.get("checked_at", 0)) < PET_RARITY_CACHE_TTL:
+            if entry.get("rarity"):
+                record["rarity"] = entry["rarity"]
+            if entry.get("biome") and not record.get("biome"):
+                record["biome"] = entry["biome"]
+        else:
+            pending[url] = None
+
+    def inspect_profile(url):
+        try:
+            response = session.get(url, timeout=8)
+            response.raise_for_status()
+            page_text = BeautifulSoup(response.text, "html.parser").get_text(" ", strip=True)
+            rarity = extract_rarity_from_text(page_text)
+            biome = None
+            for candidate in BIOME_SPEEDS:
+                if re.search(r"(?<!\\w)" + re.escape(candidate) + r"(?!\\w)", page_text, re.I):
+                    biome = candidate
+                    break
+            return url, {
+                "rarity": rarity,
+                "biome": biome,
+                "checked_at": now,
+            }
+        except Exception as exc:
+            log.debug("تعذر قراءة تصنيف صفحة الحيوان %s: %s", url, exc)
+            return url, {"rarity": None, "biome": None, "checked_at": now}
+
+    if pending:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            for url, result in pool.map(inspect_profile, pending):
+                cache[url] = result
+
+    for record in records or []:
+        if not isinstance(record, dict) or rarity_key(record.get("rarity")):
+            continue
+        entry = cache.get(clean_text(record.get("url")), {})
+        if entry.get("rarity"):
+            record["rarity"] = entry["rarity"]
+        if entry.get("biome") and not record.get("biome"):
+            record["biome"] = entry["biome"]
+
+    if pending:
+        save_json(PET_RARITY_CACHE_FILE, cache)
+        divine_count = sum(1 for r in records if isinstance(r, dict)
+                           and rarity_key(r.get("rarity")) == "divine")
+        log.info("تم إثراء تصنيف السجل من صفحات الحيوانات؛ Divine=%s", divine_count)
+    return records
+
+
 # =========================================================
 # تفاصيل الحيوان - لا تؤخر إرسال التنبيه الأساسي
 # =========================================================
@@ -825,6 +896,7 @@ def check_rare_eggs():
         records = []
 
     # The public history endpoint is polled, but it does not expose every egg reset.
+    records = enrich_history_rarity(records)
     record_source_poll(records)
     new_divines = record_divine_history(records)
     for divine in new_divines:
