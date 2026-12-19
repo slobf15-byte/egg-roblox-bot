@@ -147,6 +147,9 @@ def record_divine_history(records):
     changed = not data["initialized"]
     divines = [r for r in (records or []) if isinstance(r, dict) and _is_divine(r)]
     newly_observed = []
+    # When the archive is first populated, seed the currently visible history
+    # silently; only later newly appearing Divine records are treated as new.
+    silent_seed = not data["events"]
 
     for record in divines:
         rid = _record_id(record)
@@ -164,7 +167,7 @@ def record_divine_history(records):
         data["events"].append(item)
         changed = True
         known.add(rid)
-        if data["initialized"]:
+        if data["initialized"] and not silent_seed:
             newly_observed.append(item)
 
     data["initialized"] = True
