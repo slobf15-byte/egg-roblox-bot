@@ -1,15 +1,27 @@
-"""Track observed natural Divine entries from the public live-history feed.
+"""Track Divine spawns in local JSON and PostgreSQL.
 
-Important: this feed is a rare-spawn history, not a complete log of every egg
-reset. This module never invents failed cycles or claims to see private server state.
+PostgreSQL is the durable archive. Existing JSON history is retained and
+automatically backfilled into PostgreSQL whenever the tracker runs.
 """
 import hashlib
 import json
+import logging
 import os
 from datetime import datetime, timezone, timedelta
 
 HISTORY_FILE = os.getenv("DIVINE_HISTORY_FILE", "divine_spawn_history.json")
 RIYADH = timezone(timedelta(hours=3))
+log = logging.getLogger("eggslob.divine")
+
+_DATABASE_URL = (
+    os.getenv("DATABASE_URL")
+    or os.getenv("POSTGRES_URL")
+    or os.getenv("POSTGRESQL_URL")
+    or os.getenv("PG_DSN")
+    or ""
+).strip()
+_SCHEMA_READY = False
+_MISSING_DSN_WARNED = False
 
 
 def _clean(value):
@@ -69,6 +81,65 @@ def _save(data):
     os.replace(tmp, HISTORY_FILE)
 
 
+def _persist_postgres(events):
+    """Create the archive table if needed and idempotently backfill all JSON rows."""
+    global _SCHEMA_READY, _MISSING_DSN_WARNED
+
+    if not _DATABASE_URL:
+        if not _MISSING_DSN_WARNED:
+            log.error(
+                "PostgreSQL is NOT connected: set DATABASE_URL (or POSTGRES_URL) "
+                "in the bot host. Divine history is currently only in local JSON."
+            )
+            _MISSING_DSN_WARNED = True
+        return False
+
+    try:
+        import psycopg
+        from psycopg.rows import dict_row
+
+        with psycopg.connect(_DATABASE_URL, connect_timeout=8, row_factory=dict_row) as conn:
+            if not _SCHEMA_READY:
+                conn.execute("""
+                    CREATE TABLE IF NOT EXISTS divine_spawn_history (
+                        id TEXT PRIMARY KEY,
+                        name TEXT NOT NULL,
+                        rarity TEXT NOT NULL,
+                        biome TEXT NOT NULL,
+                        spawned TEXT NOT NULL,
+                        observed_at TEXT NOT NULL,
+                        source TEXT NOT NULL DEFAULT 'live_history',
+                        inserted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                """)
+                conn.execute("""
+                    CREATE INDEX IF NOT EXISTS idx_divine_spawned
+                    ON divine_spawn_history (spawned)
+                """)
+                _SCHEMA_READY = True
+
+            for item in events:
+                conn.execute("""
+                    INSERT INTO divine_spawn_history
+                        (id, name, rarity, biome, spawned, observed_at, source)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (id) DO NOTHING
+                """, (
+                    str(item.get("id", "")),
+                    _clean(item.get("name")) or "Divine",
+                    _clean(item.get("rarity")) or "Divine",
+                    _clean(item.get("biome")) or "غير محددة",
+                    _clean(item.get("spawned")) or "وقت غير متوفر",
+                    _clean(item.get("observed_at")) or datetime.now(RIYADH).isoformat(timespec="seconds"),
+                    _clean(item.get("source")) or "live_history",
+                ))
+        log.info("PostgreSQL Divine archive sync complete; JSON rows checked=%s", len(events))
+        return True
+    except Exception:
+        log.exception("PostgreSQL Divine archive write failed; JSON backup remains available")
+        return False
+
+
 def record_divine_history(records):
     """Persist Divine records; first run seeds old rows without sending alerts."""
     data = _load()
@@ -100,6 +171,9 @@ def record_divine_history(records):
     data["events"] = data["events"][-10000:]
     if changed:
         _save(data)
+
+    # This also migrates records collected before PostgreSQL was configured.
+    _persist_postgres(data["events"])
     return newly_observed
 
 
