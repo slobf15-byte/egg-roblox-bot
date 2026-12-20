@@ -32,6 +32,7 @@ def _is_divine(record):
     rarity = _clean(record.get("rarity")).lower()
     name = _clean(record.get("name")).lower()
     raw = record.get("raw") if isinstance(record.get("raw"), dict) else {}
+    row_text = _clean(raw.get("row_text")).lower()
     source_text = " ".join(
         _clean(raw.get(key)) for key in
         ("source", "method", "obtain", "obtained_from", "category", "type", "origin")
@@ -40,9 +41,8 @@ def _is_divine(record):
                 "event", "حدث", "gift", "هدية", "trade", "تداول", "shop", "متجر")
     if any(term in source_text for term in excluded):
         return False
-    return any(x in rarity for x in ("divine", "إلهي", "إلهية", "ديفاين")) or any(
-        x in name for x in ("divine", "ديفاين")
-    )
+    return (any(x in rarity or x in row_text for x in ("divine", "إلهي", "إلهية", "ديفاين"))
+            or any(x in name for x in ("divine", "ديفاين")))
 
 
 def _record_id(record):
@@ -120,14 +120,18 @@ def _persist_postgres(events):
                         observed_at TEXT NOT NULL,
                         source TEXT NOT NULL DEFAULT 'live_history',
                         inserted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                        pet_image TEXT
+                        pet_image TEXT,
+                        egg_image TEXT,
+                        source_url TEXT,
+                        raw_record TEXT
                     )
                 """)
-                # Safe migration for databases created by older bot versions.
-                conn.execute("""
-                    ALTER TABLE divine_spawn_history
-                    ADD COLUMN IF NOT EXISTS pet_image TEXT
-                """)
+                # Safe migrations retain all historical rows.
+                conn.execute("ALTER TABLE divine_spawn_history ADD COLUMN IF NOT EXISTS pet_image TEXT")
+                conn.execute("ALTER TABLE divine_spawn_history ADD COLUMN IF NOT EXISTS egg_image TEXT")
+                conn.execute("ALTER TABLE divine_spawn_history ADD COLUMN IF NOT EXISTS source_url TEXT")
+                conn.execute("ALTER TABLE divine_spawn_history ADD COLUMN IF NOT EXISTS raw_record TEXT")
+                conn.execute("CREATE INDEX IF NOT EXISTS idx_divine_observed_at ON divine_spawn_history (observed_at)")
                 conn.execute("""
                     CREATE INDEX IF NOT EXISTS idx_divine_spawned
                     ON divine_spawn_history (spawned)
@@ -137,13 +141,15 @@ def _persist_postgres(events):
             for item in events:
                 conn.execute("""
                     INSERT INTO divine_spawn_history
-                        (id, name, rarity, biome, spawned, observed_at, source, pet_image)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                        (id, name, rarity, biome, spawned, observed_at, source, pet_image, egg_image, source_url, raw_record)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT (id) DO UPDATE SET
-                        pet_image = COALESCE(
-                            NULLIF(divine_spawn_history.pet_image, ''),
-                            EXCLUDED.pet_image
-                        )
+                        pet_image = COALESCE(NULLIF(divine_spawn_history.pet_image, ''), EXCLUDED.pet_image),
+                        egg_image = COALESCE(NULLIF(divine_spawn_history.egg_image, ''), EXCLUDED.egg_image),
+                        source_url = COALESCE(NULLIF(divine_spawn_history.source_url, ''), EXCLUDED.source_url),
+                        raw_record = COALESCE(NULLIF(divine_spawn_history.raw_record, ''), EXCLUDED.raw_record),
+                        biome = CASE WHEN divine_spawn_history.biome IN ('', 'غير محددة')
+                                     THEN EXCLUDED.biome ELSE divine_spawn_history.biome END
                 """, (
                     str(item.get("id", "")),
                     _clean(item.get("name")) or "Divine",
@@ -153,6 +159,9 @@ def _persist_postgres(events):
                     _clean(item.get("observed_at")) or datetime.now(RIYADH).isoformat(timespec="seconds"),
                     _clean(item.get("source")) or "live_history",
                     _clean(item.get("pet_image")) or None,
+                    _clean(item.get("egg_image")) or None,
+                    _clean(item.get("url")) or None,
+                    json.dumps(item.get("raw", {}), ensure_ascii=False, default=str),
                 ))
         log.info("PostgreSQL Divine archive sync complete; JSON rows checked=%s", len(events))
         return True
@@ -175,6 +184,17 @@ def record_divine_history(records):
     for record in divines:
         rid = _record_id(record)
         if rid in known:
+            # Enrich a previously recorded spawn when the source reveals more metadata later.
+            for old in data["events"]:
+                if str(old.get("id")) == rid:
+                    for key in ("pet_image", "egg_image", "url"):
+                        if not old.get(key) and record.get(key):
+                            old[key] = record.get(key)
+                            changed = True
+                    if old.get("biome") in ("", None, "غير محددة") and record.get("biome"):
+                        old["biome"] = _clean(record.get("biome"))
+                        changed = True
+                    break
             continue
         item = {
             "id": rid,
@@ -185,6 +205,9 @@ def record_divine_history(records):
             "observed_at": datetime.now(RIYADH).isoformat(timespec="seconds"),
             "source": "live_history",
             "pet_image": _clean(record.get("pet_image")) or None,
+            "egg_image": _clean(record.get("egg_image")) or None,
+            "url": _clean(record.get("url")) or None,
+            "raw": raw,
         }
         data["events"].append(item)
         changed = True
@@ -203,4 +226,40 @@ def record_divine_history(records):
 
 
 def load_divine_history():
-    return _load()
+    """Load from PostgreSQL (durable source) and merge any local backup rows."""
+    local = _load().get("events", [])
+    remote = []
+    if _DATABASE_URL:
+        try:
+            import psycopg
+            from psycopg.rows import dict_row
+            with psycopg.connect(_DATABASE_URL, connect_timeout=8, row_factory=dict_row) as conn:
+                conn.execute("ALTER TABLE divine_spawn_history ADD COLUMN IF NOT EXISTS egg_image TEXT")
+                conn.execute("ALTER TABLE divine_spawn_history ADD COLUMN IF NOT EXISTS source_url TEXT")
+                conn.execute("ALTER TABLE divine_spawn_history ADD COLUMN IF NOT EXISTS raw_record TEXT")
+                rows = conn.execute("""
+                    SELECT id,name,rarity,biome,spawned,observed_at,source,
+                           pet_image,egg_image,source_url,raw_record
+                    FROM divine_spawn_history ORDER BY observed_at ASC
+                """).fetchall()
+            for row in rows:
+                try:
+                    raw = json.loads(row.get("raw_record") or "{}")
+                except (ValueError, TypeError):
+                    raw = {}
+                remote.append({
+                    "id": row["id"], "name": row["name"], "rarity": row["rarity"],
+                    "biome": row["biome"], "spawned": row["spawned"],
+                    "observed_at": row["observed_at"], "source": row["source"],
+                    "pet_image": row.get("pet_image"), "egg_image": row.get("egg_image"),
+                    "url": row.get("source_url"), "raw": raw,
+                })
+        except Exception:
+            log.exception("PostgreSQL Divine archive read failed; using local JSON backup")
+    merged = {}
+    for item in list(local) + remote:
+        if isinstance(item, dict) and item.get("id"):
+            merged[str(item["id"])] = item
+    return {"initialized": True, "events": sorted(
+        merged.values(), key=lambda item: str(item.get("observed_at") or "")
+    ), "last_source_poll": None}
