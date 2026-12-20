@@ -1168,18 +1168,34 @@ def extract_discord_alert(message):
     return text, unique_images
 
 
-def looks_like_egg_alert(text):
-    low = text.lower()
-    rarity = any(word in low for word in (
-        "secret", "eternal", "divine", "mythic", "legendary",
-        "سري", "أبدي", "إلهي", "سكرت", "إترنال", "اترنال", "ديفاين"
-    ))
-    egg_context = any(word in low for word in (
-        "egg", "spawn", "hatched", "rare", "pet", "biome",
-        "بيضة", "بيض", "ظهر", "الحيوان", "منطقة"
-    ))
-    return rarity or (egg_context and len(text) >= 12)
+def is_discord_event_alert(text):
+    """Event announcements must never be classified as egg-spawn alerts."""
+    low = clean_text(text).lower()
+    event_terms = (
+        "lake flood", "lake flooding", "فيضان البحيرة",
+        "alien tidal surge", "tidal surge", "موجة المد",
+        "butterfly bloom", "ازدهار الفراشات",
+        "cosmic eclipse", "الكسوف الكوني",
+        "christmas mines", "christmas elevator", "mine elevator",
+        "mine gate", "mining gate", "slick rick",
+    )
+    return any(term in low for term in event_terms)
 
+
+def looks_like_egg_alert(text):
+    """Only classify explicit egg records; event names and generic spawn words are insufficient."""
+    raw = clean_text(text)
+    if not raw or is_discord_event_alert(raw):
+        return False
+
+    # Source egg alerts have a structured Egg field. A rarity word alone
+    # (for example, inside an event description) is not proof of an egg spawn.
+    has_egg_field = re.search(r"(?:^|\\n|\\b)Egg\\s*:", raw, re.I) is not None
+    has_spawn_fields = (
+        re.search(r"\\b(?:Location|Spawned|Money|Recommended\\s+Speed)\\s*:", raw, re.I)
+        is not None
+    )
+    return has_egg_field and has_spawn_fields
 
 def translate_egg_name(value):
     """Translate known egg/pet names; never leak raw English names to Telegram."""
@@ -1300,12 +1316,17 @@ def format_discord_egg_alert(raw_text):
         except (ValueError, OverflowError, OSError):
             pass
 
-    low = text.lower()
-    if any(term in low for term in RARITY_TERMS["eternal"]):
+    # Determine rarity only from an explicit rarity/tier field, never from
+    # arbitrary words elsewhere in an event description.
+    rarity_match = re.search(
+        r"\\b(?:Rarity|Tier)\\s*:\\s*([^|\\n,;]+)", text, re.I
+    )
+    rarity_text = clean_text(rarity_match.group(1)).lower() if rarity_match else ""
+    if any(term in rarity_text for term in RARITY_TERMS["eternal"]):
         heading = "💎 ظهور بيضة إترنال"
-    elif any(term in low for term in RARITY_TERMS["secret"]):
+    elif any(term in rarity_text for term in RARITY_TERMS["secret"]):
         heading = "🔒 ظهور بيضة سكرت"
-    elif any(term in low for term in RARITY_TERMS["divine"]):
+    elif any(term in rarity_text for term in RARITY_TERMS["divine"]):
         heading = "✨ ظهور بيضة ديفاين"
     else:
         heading = "🥚 ظهور بيضة نادرة"
