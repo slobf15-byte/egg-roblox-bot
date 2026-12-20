@@ -1602,7 +1602,7 @@ def format_secret_watch_alert(raw_text):
             "📍 الموقع: عالم الكريسماس\n"
             "🔎 الحالة: بلاغ فتح وارد من المصدر المتصل.\n"
             "⏰ وقت الرصد: " + datetime.now(timezone(timedelta(hours=3))).strftime("%Y/%m/%d - %I:%M:%S %p").replace("AM", "صباحاً").replace("PM", "مساءً") +
-            " بتوقيت السعودية\n\nالمصدر: Discord المتصل"
+            " بتوقيت السعودية\n\nالمصدر: عبدالله الحربي"
         )
 
     boss_context = ("krampus" in low or "كرامبوس" in raw) and any(
@@ -1616,7 +1616,7 @@ def format_secret_watch_alert(raw_text):
             "⚔️ تم رصد تحديث متعلق بالزعيم.\n"
             f"📍 الموقع: قلعة كرامبوس\n{stage}\n"
             "⏰ وقت الرصد: " + datetime.now(timezone(timedelta(hours=3))).strftime("%I:%M:%S %p").replace("AM", "صباحاً").replace("PM", "مساءً") +
-            " بتوقيت السعودية\n\n⚠️ تفاصيل المرحلة بحسب نص البلاغ الوارد.\nالمصدر: Discord المتصل"
+            " بتوقيت السعودية\n\n⚠️ تفاصيل المرحلة بحسب نص البلاغ الوارد.\nالمصدر: عبدالله الحربي"
         )
 
     code_match = re.search(
@@ -1632,7 +1632,7 @@ def format_secret_watch_alert(raw_text):
             "🎁 المكافأة: تُعرض عند توفر تفاصيل موثوقة.\n"
             "🔎 الحالة: بلاغ جديد من المصدر؛ الصلاحية لم تُؤكد تلقائياً.\n"
             "⏰ وقت الرصد: " + datetime.now(timezone(timedelta(hours=3))).strftime("%I:%M:%S %p").replace("AM", "صباحاً").replace("PM", "مساءً") +
-            " بتوقيت السعودية\n\nالمصدر: Discord المتصل"
+            " بتوقيت السعودية\n\nالمصدر: عبدالله الحربي"
         )
     return None
 
