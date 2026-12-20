@@ -3,6 +3,8 @@ import json
 import os
 from datetime import datetime, timezone, timedelta
 
+from divine_spawn_tracker import load_divine_history
+
 HISTORY_FILE = os.getenv("DIVINE_HISTORY_FILE", "divine_spawn_history.json")
 PREDICTIONS_FILE = os.getenv("DIVINE_PREDICTIONS_FILE", "divine_predictions.json")
 CYCLE_FILE = os.getenv("DIVINE_CYCLE_FILE", "divine_cycle_observations.json")
@@ -34,12 +36,8 @@ def _parse_spawned(value):
 
 
 def analyze():
-    try:
-        with open(HISTORY_FILE, "r", encoding="utf-8") as f:
-            history = json.load(f)
-    except (OSError, ValueError, TypeError):
-        history = {"events": []}
-
+    # PostgreSQL is the durable archive; local JSON is merged as a backup.
+    history = load_divine_history()
     events = history.get("events", []) if isinstance(history, dict) else []
     valid = []
     for item in events:
