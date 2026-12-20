@@ -420,7 +420,7 @@ def send_photo(chat_id, image_url, caption, small_square=False, compact=False):
                 )
             elif compact:
                 image = ImageOps.contain(
-                    rgb, (200, 200), method=Image.Resampling.LANCZOS
+                    rgb, (96, 96), method=Image.Resampling.LANCZOS
                 )
             else:
                 image = ImageOps.contain(
