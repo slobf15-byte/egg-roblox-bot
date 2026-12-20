@@ -1244,7 +1244,8 @@ def translate_alert_location(value):
         "alien planet": "كوكب الفضائيين",
         "alien lagoon": "البحيرة الفضائية",
     }
-    return known.get(location.lower(), "منطقة غير محددة")
+    # Preserve any region name supplied by Discord if it is not in the translation map.
+    return known.get(location.lower(), location or "منطقة غير محددة")
 
 
 def translate_metric(value, per_second=False):
@@ -1304,10 +1305,10 @@ def format_discord_egg_alert(raw_text):
     text = re.sub(r"\s+", " ", text).strip()
 
     labels = (
-        r"Egg|Pet|Animal|Animal Name|Pet Name|Hatched Pet|Hatched Animal|Name|"
-        r"Rarity|Tier|Location|Biome|Spawned|Spawn Time|Appearance Time|"
-        r"Money|Value|Egg Value|Hatched Value|Pet Value|Income|"
-        r"Recommended Speed|Speed|Join Game"
+        r"Hatched Pet|Hatched Animal|Pet Name|Animal Name|Hatched Value|Pet Value|Egg Value|"
+        r"Recommended Speed|Appearance Time|Spawn Time|Join Game|"
+        r"Egg|Pet|Animal|Name|Rarity|Tier|Location|Biome|Spawned|"
+        r"Money|Value|Income|Speed"
     )
     boundary = rf"(?=\s*(?:{labels})\s*:|$)"
 
