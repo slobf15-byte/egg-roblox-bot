@@ -53,6 +53,8 @@ EVENT_CHECK_INTERVAL = 10
 COMMAND_POLL_TIMEOUT = 2
 
 # Discord -> Telegram bridge. Set these in the hosting environment.
+# مفتاح تجريبي لإيقاف جسر Discord دون حذف إعداداته؛ الافتراضي OFF أثناء تجربة مصدر الموقع.
+ENABLE_DISCORD_BRIDGE = os.getenv("ENABLE_DISCORD_BRIDGE", "false").strip().lower() in {"1", "true", "yes", "on"}
 DISCORD_BOT_TOKEN = os.getenv("DISCORD_BOT_TOKEN", "").strip()
 DISCORD_CHANNEL_ID = os.getenv("DISCORD_CHANNEL_ID", "").strip()
 DISCORD_SOURCE_AUTHOR_IDS = {
@@ -1725,6 +1727,10 @@ def forward_discord_alert(text, images, is_egg_alert=False):
 
 def start_discord_bridge():
     global discord_client_thread
+
+    if not ENABLE_DISCORD_BRIDGE:
+        log.info("Discord bridge disabled by ENABLE_DISCORD_BRIDGE=false; using Steal a Egg sources only.")
+        return
 
     if not DISCORD_BOT_TOKEN or not DISCORD_CHANNEL_ID:
         log.info(
