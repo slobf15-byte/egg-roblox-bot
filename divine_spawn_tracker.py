@@ -50,20 +50,17 @@ def _record_id(record):
     for key in ("id", "spawn_id", "record_id", "uuid"):
         if raw.get(key) not in (None, ""):
             return str(raw[key])
-    raw_identity = "|".join((
-        _clean(raw.get("row_text")),
-        _clean(raw.get("url")),
-        _clean(raw.get("pet_image")),
-        _clean(raw.get("egg_image")),
-        json.dumps(raw.get("row_attributes", {}), ensure_ascii=False, sort_keys=True),
-    ))
+    attrs = raw.get("row_attributes") if isinstance(raw.get("row_attributes"), dict) else {}
+    for key in ("data-id", "id", "data-spawn-id", "data-record-id"):
+        if attrs.get(key) not in (None, ""):
+            return str(attrs[key])
+    # Stable fingerprint: exclude image URLs and changing presentation attributes.
     payload = "|".join((
-        _clean(record.get("name")),
+        _clean(record.get("name")).casefold(),
         _clean(record.get("spawned")),
-        _clean(record.get("biome")),
-        _clean(record.get("url")),
-        _clean(record.get("pet_image")),
-        raw_identity,
+        _clean(record.get("biome")).casefold(),
+        _clean(record.get("url")).casefold(),
+        _clean(raw.get("row_text")).casefold(),
     ))
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
