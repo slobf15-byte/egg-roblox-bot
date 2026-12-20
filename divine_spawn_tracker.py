@@ -50,10 +50,19 @@ def _record_id(record):
     for key in ("id", "spawn_id", "record_id", "uuid"):
         if raw.get(key) not in (None, ""):
             return str(raw[key])
+    raw_identity = "|".join((
+        _clean(raw.get("row_text")),
+        _clean(raw.get("url")),
+        _clean(raw.get("pet_image")),
+        _clean(raw.get("egg_image")),
+    ))
     payload = "|".join((
         _clean(record.get("name")),
         _clean(record.get("spawned")),
         _clean(record.get("biome")),
+        _clean(record.get("url")),
+        _clean(record.get("pet_image")),
+        raw_identity,
     ))
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
@@ -109,8 +118,14 @@ def _persist_postgres(events):
                         spawned TEXT NOT NULL,
                         observed_at TEXT NOT NULL,
                         source TEXT NOT NULL DEFAULT 'live_history',
-                        inserted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                        inserted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        pet_image TEXT
                     )
+                """)
+                # Safe migration for databases created by older bot versions.
+                conn.execute("""
+                    ALTER TABLE divine_spawn_history
+                    ADD COLUMN IF NOT EXISTS pet_image TEXT
                 """)
                 conn.execute("""
                     CREATE INDEX IF NOT EXISTS idx_divine_spawned
@@ -121,9 +136,13 @@ def _persist_postgres(events):
             for item in events:
                 conn.execute("""
                     INSERT INTO divine_spawn_history
-                        (id, name, rarity, biome, spawned, observed_at, source)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s)
-                    ON CONFLICT (id) DO NOTHING
+                        (id, name, rarity, biome, spawned, observed_at, source, pet_image)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (id) DO UPDATE SET
+                        pet_image = COALESCE(
+                            NULLIF(divine_spawn_history.pet_image, ''),
+                            EXCLUDED.pet_image
+                        )
                 """, (
                     str(item.get("id", "")),
                     _clean(item.get("name")) or "Divine",
@@ -132,6 +151,7 @@ def _persist_postgres(events):
                     _clean(item.get("spawned")) or "وقت غير متوفر",
                     _clean(item.get("observed_at")) or datetime.now(RIYADH).isoformat(timespec="seconds"),
                     _clean(item.get("source")) or "live_history",
+                    _clean(item.get("pet_image")) or None,
                 ))
         log.info("PostgreSQL Divine archive sync complete; JSON rows checked=%s", len(events))
         return True
@@ -163,6 +183,7 @@ def record_divine_history(records):
             "spawned": _clean(record.get("spawned")) or "وقت غير متوفر",
             "observed_at": datetime.now(RIYADH).isoformat(timespec="seconds"),
             "source": "live_history",
+            "pet_image": _clean(record.get("pet_image")) or None,
         }
         data["events"].append(item)
         changed = True
