@@ -1186,9 +1186,9 @@ def is_lake_flood_spawn_alert(text):
     """Detect the lake-flood announcement that lists possible eggs, not actual spawns."""
     raw = clean_text(text).lower()
     return (
-        re.search(r"\\bwhere\\s*:", raw, re.I) is not None
-        and re.search(r"\\bflooded\\s*:", raw, re.I) is not None
-        and re.search(r"possible\\s+eggs\\s*\\(\\s*spawn\\s+chance\\s*\\)", raw, re.I) is not None
+        re.search(r"\bwhere\s*:", raw, re.I) is not None
+        and re.search(r"\bflooded\s*:", raw, re.I) is not None
+        and re.search(r"possible\s+eggs\s*\(\s*spawn\s+chance\s*\)", raw, re.I) is not None
     )
 
 
@@ -1362,14 +1362,14 @@ def format_lake_flood_spawn_alert(raw_text):
     raw = raw_text or ""
 
     where_match = re.search(
-        r"\\bWhere\\s*:\\s*(.+?)(?=\\s+Flooded\\s*:|$)", raw, re.I
+        r"\bWhere\s*:\s*(.+?)(?=\s+Flooded\s*:|$)", raw, re.I
     )
     where_text = clean_text(where_match.group(1)) if where_match else ""
     location_match = re.match(r"([^()]+)", where_text)
     location_en = clean_text(location_match.group(1)) if location_match else where_text
-    biome_match = re.search(r"\\(([^,()]+)", where_text)
+    biome_match = re.search(r"\(([^,()]+)", where_text)
     biome_en = clean_text(biome_match.group(1)) if biome_match else ""
-    speed_match = re.search(r"([\\d.,]+\\s*[KMBT])\\s+Speed", where_text, re.I)
+    speed_match = re.search(r"([\d.,]+\s*[KMBT])\s+Speed", where_text, re.I)
     speed = translate_metric(speed_match.group(1)) if speed_match else "غير محددة"
 
     location_names = {
@@ -1380,17 +1380,17 @@ def format_lake_flood_spawn_alert(raw_text):
     biome_ar = location_names.get(biome_en.lower(), translate_alert_location(biome_en)) if biome_en else ""
 
     flooded_match = re.search(
-        r"\\bFlooded\\s*:\\s*(\\d{1,2}:\\d{2}\\s*[AP]M)(?:\\s*\\(([^)]*)\\))?",
+        r"\bFlooded\s*:\s*(\d{1,2}:\d{2}\s*[AP]M)(?:\s*\(([^)]*)\))?",
         raw, re.I
     )
     if flooded_match:
         flooded_time = flooded_match.group(1).upper()
-        flooded_time = re.sub(r"\\bAM\\b", "صباحاً", flooded_time, flags=re.I)
-        flooded_time = re.sub(r"\\bPM\\b", "مساءً", flooded_time, flags=re.I)
+        flooded_time = re.sub(r"\bAM\b", "صباحاً", flooded_time, flags=re.I)
+        flooded_time = re.sub(r"\bPM\b", "مساءً", flooded_time, flags=re.I)
         elapsed = clean_text(flooded_match.group(2))
         if elapsed:
-            elapsed = re.sub(r"\\bminutes?\\s+ago\\b", "دقيقة مضت" if elapsed.lower().startswith("1 ") else "دقائق مضت", elapsed, flags=re.I)
-            elapsed = re.sub(r"\\bhours?\\s+ago\\b", "ساعة مضت" if elapsed.lower().startswith("1 ") else "ساعات مضت", elapsed, flags=re.I)
+            elapsed = re.sub(r"\bminutes?\s+ago\b", "دقيقة مضت" if elapsed.lower().startswith("1 ") else "دقائق مضت", elapsed, flags=re.I)
+            elapsed = re.sub(r"\bhours?\s+ago\b", "ساعة مضت" if elapsed.lower().startswith("1 ") else "ساعات مضت", elapsed, flags=re.I)
             flooded_time += f" ({elapsed})"
     else:
         flooded_time = "غير محدد"
@@ -1409,7 +1409,7 @@ def format_lake_flood_spawn_alert(raw_text):
         "prismare": "بريزمار",
     }
     rows = re.findall(
-        r"([A-Za-z][A-Za-z0-9'-]*)\\s*[·•]\\s*(Cosmic|Secret|Eternal|Divine)\\s*[·•]\\s*([\\d.]+%)",
+        r"([A-Za-z][A-Za-z0-9'-]*)\s*[·•]\s*(Cosmic|Secret|Eternal|Divine)\s*[·•]\s*([\d.]+%)",
         raw, re.I
     )
     lines = [
@@ -1431,7 +1431,7 @@ def format_lake_flood_spawn_alert(raw_text):
         line = f"• {name_ar} — {rarity_text} — {chance}"
         if egg_name.lower() == "prismare":
             income_match = re.search(
-                r"Prismare\\s*[·•]\\s*Divine\\s*[·•]\\s*[\\d.]+%\\s*[·•]\\s*\\$?([\\d.,]+\\s*[KMBT])/s",
+                r"Prismare\s*[·•]\s*Divine\s*[·•]\s*[\d.]+%\s*[·•]\s*\$?([\d.,]+\s*[KMBT])/s",
                 raw, re.I
             )
             if income_match:
@@ -1441,7 +1441,7 @@ def format_lake_flood_spawn_alert(raw_text):
     if not rows:
         lines.append("لم ترد قائمة البيوض المحتملة في نص المصدر.")
     lines.extend(["", "المصدر: Discord المتصل"])
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def format_discord_event_alert(raw_text):
