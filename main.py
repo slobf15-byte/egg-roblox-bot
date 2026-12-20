@@ -402,7 +402,7 @@ def send_text(chat_id, message):
         return False
 
 
-def send_photo(chat_id, image_url, caption, small_square=False):
+def send_photo(chat_id, image_url, caption, small_square=False, compact=False):
     if not image_url:
         return send_text(chat_id, caption)
     try:
@@ -414,6 +414,10 @@ def send_photo(chat_id, image_url, caption, small_square=False):
             if small_square:
                 image = ImageOps.fit(
                     rgb, (96, 96), method=Image.Resampling.LANCZOS
+                )
+            elif compact:
+                image = ImageOps.contain(
+                    rgb, (320, 320), method=Image.Resampling.LANCZOS
                 )
             else:
                 image = ImageOps.contain(
@@ -1695,7 +1699,14 @@ def forward_discord_alert(text, images, is_egg_alert=False):
                     sent += 1
         else:
             # صور التنبيهات الخاصة تُدمج مع النص وبنفس مقاس صور الحيوانات المصغرة.
-            if (watch_message or "ازدهار الفراشات" in message or "سليك ريك" in message) and images:
+            if "فيضان البحيرة" in message and images:
+                # صورة الفيضان مرفقة بالتنبيه نفسه وبحجم مصغر مناسب.
+                if send_photo(chat_id, images[0], message, compact=True):
+                    sent += 1
+                else:
+                    if send_text(chat_id, message):
+                        sent += 1
+            elif (watch_message or "ازدهار الفراشات" in message or "سليك ريك" in message) and images:
                 if send_photo(chat_id, images[0], message, small_square=True):
                     sent += 1
                 else:
