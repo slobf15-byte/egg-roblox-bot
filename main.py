@@ -286,7 +286,7 @@ def translate_name_to_arabic(value):
     name = clean_text(value).strip("*_ ")
     if not name:
         return ""
-    if re.search(r"[\\u0600-\\u06FF]", name) and not re.search(r"[A-Za-z]", name):
+    if re.search(r"[\u0600-\u06FF]", name) and not re.search(r"[A-Za-z]", name):
         return name
     cache_key = name.lower()
     if cache_key in _NAME_TRANSLATION_CACHE:
@@ -1252,7 +1252,7 @@ def looks_like_egg_alert(text):
 def translate_egg_name(value):
     """Translate egg and pet names automatically; preserve source text on failure."""
     name = clean_text(value).strip("*_ ")
-    name = re.sub(r"[^\\w\\s-]", "", name, flags=re.UNICODE).strip()
+    name = re.sub(r"[^\w\s-]", "", name, flags=re.UNICODE).strip()
     known = {
         "general nutcracker": "جنرال كسارة البندق",
         "stag": "الأيل",
