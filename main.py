@@ -1146,10 +1146,14 @@ def extract_discord_alert(message):
         if embed.description:
             text_parts.append(clean_text(embed.description))
         for field in embed.fields:
-            if field.name:
-                text_parts.append(clean_text(field.name))
-            if field.value:
-                text_parts.append(clean_text(field.value))
+            field_name = clean_text(field.name)
+            field_value = clean_text(field.value)
+            if field_name and field_value:
+                text_parts.append(f"{field_name}: {field_value}")
+            elif field_name:
+                text_parts.append(field_name)
+            elif field_value:
+                text_parts.append(field_value)
         if embed.image and embed.image.url:
             images.append(embed.image.url)
         if embed.thumbnail and embed.thumbnail.url:
@@ -1276,10 +1280,14 @@ def extract_discord_embed_alerts(message):
         if embed.description:
             parts.append(clean_text(embed.description))
         for field in embed.fields:
-            if field.name:
-                parts.append(clean_text(field.name))
-            if field.value:
-                parts.append(clean_text(field.value))
+            field_name = clean_text(field.name)
+            field_value = clean_text(field.value)
+            if field_name and field_value:
+                parts.append(f"{field_name}: {field_value}")
+            elif field_name:
+                parts.append(field_name)
+            elif field_value:
+                parts.append(field_value)
         if embed.url:
             parts.append(embed.url)
         images = []
