@@ -55,6 +55,7 @@ def _record_id(record):
         _clean(raw.get("url")),
         _clean(raw.get("pet_image")),
         _clean(raw.get("egg_image")),
+        json.dumps(raw.get("row_attributes", {}), ensure_ascii=False, sort_keys=True),
     ))
     payload = "|".join((
         _clean(record.get("name")),
