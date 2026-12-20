@@ -276,10 +276,45 @@ def translate_biome(value):
     return value
 
 
+
+
+# ترجمة تلقائية لأسماء البيوض والحيوانات الإنجليزية مع تخزين النتائج.
+_NAME_TRANSLATION_CACHE = {}
+
+
+def translate_name_to_arabic(value):
+    name = clean_text(value).strip("*_ ")
+    if not name:
+        return ""
+    if re.search(r"[\\u0600-\\u06FF]", name) and not re.search(r"[A-Za-z]", name):
+        return name
+    cache_key = name.lower()
+    if cache_key in _NAME_TRANSLATION_CACHE:
+        return _NAME_TRANSLATION_CACHE[cache_key]
+    try:
+        response = session.get(
+            "https://translate.googleapis.com/translate_a/single",
+            params={"client": "gtx", "sl": "auto", "tl": "ar", "dt": "t", "q": name},
+            timeout=6,
+        )
+        response.raise_for_status()
+        payload = response.json()
+        translated = "".join(
+            part[0] for part in payload[0]
+            if isinstance(part, list) and part and part[0]
+        ).strip()
+        result = translated or name
+    except Exception as exc:
+        log.warning("تعذرت الترجمة التلقائية للاسم %r: %s", name, exc)
+        result = name
+    _NAME_TRANSLATION_CACHE[cache_key] = result
+    return result
+
 def translate_pet(value):
     value = clean_text(value)
-    return PET_AR.get(value.lower(), value)
-
+    if not value:
+        return ""
+    return PET_AR.get(value.lower(), translate_name_to_arabic(value))
 
 def is_rare(details):
     return rarity_key(details.get("rarity")) is not None
@@ -1213,18 +1248,19 @@ def looks_like_egg_alert(text):
     )
     return has_egg_field and has_spawn_fields
 
+
 def translate_egg_name(value):
-    """Translate known egg/pet names; never leak raw English names to Telegram."""
+    """Translate egg and pet names automatically; preserve source text on failure."""
     name = clean_text(value).strip("*_ ")
-    name = re.sub(r"[^\w\s-]", "", name, flags=re.UNICODE).strip()
+    name = re.sub(r"[^\\w\\s-]", "", name, flags=re.UNICODE).strip()
     known = {
         "general nutcracker": "جنرال كسارة البندق",
         "stag": "الأيل",
         "glacierhorn rhino": "وحيد القرن جليسيهورن",
     }
-    # Keep source names intact when no approved Arabic translation exists.
-    return known.get(name.lower(), name or "اسم غير متوفر")
-
+    if not name:
+        return ""
+    return known.get(name.lower(), translate_name_to_arabic(name))
 
 def translate_alert_location(value):
     location = clean_text(value).strip("*_ ")
@@ -1389,7 +1425,7 @@ def format_discord_egg_alert(raw_text):
     lines = [
         heading,
         "",
-        f"🥚 اسم البيضة: {egg_name or 'غير مذكور في المصدر'}",
+        f"🥚 اسم البيضة: {translate_egg_name(egg_name) if egg_name else 'غير مذكور في المصدر'}",
         f"🐾 اسم الحيوان: {translate_egg_name(pet_name) if pet_name else 'غير مذكور في المصدر'}",
         f"💎 ندرة البيضة: {rarity_ar}",
         f"📍 المنطقة: {translate_alert_location(location)}",
