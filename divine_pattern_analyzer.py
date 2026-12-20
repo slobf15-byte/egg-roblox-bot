@@ -75,6 +75,22 @@ def analyze():
     # Measure the bot's own collection window from minute-level source polls,
     # not from Divine appearances (which may be sparse).
     poll_times = []
+    # Durable polling coverage survives host restarts and redeployments.
+    database_url = (os.getenv("DATABASE_URL") or os.getenv("POSTGRES_URL")
+                    or os.getenv("POSTGRESQL_URL") or os.getenv("PG_DSN") or "").strip()
+    if database_url:
+        try:
+            import psycopg
+            with psycopg.connect(database_url, connect_timeout=8) as conn:
+                rows = conn.execute(
+                    "SELECT checked_at FROM divine_source_polls ORDER BY minute_key"
+                ).fetchall()
+            for row in rows:
+                checked = _parse_spawned(row[0])
+                if checked:
+                    poll_times.append(checked)
+        except Exception:
+            pass
     try:
         with open(CYCLE_FILE, "r", encoding="utf-8") as f:
             cycle_data = json.load(f)
@@ -84,6 +100,7 @@ def analyze():
                 poll_times.append(checked)
     except (OSError, ValueError, TypeError):
         pass
+    poll_times = sorted(set(poll_times))
     observation_span_days = (
         (max(poll_times) - min(poll_times)).total_seconds() / 86400
         if len(poll_times) >= 2 else 0
