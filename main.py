@@ -5,6 +5,7 @@ import time
 import hashlib
 import logging
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from datetime import datetime, timezone, timedelta
 
@@ -1683,43 +1684,43 @@ def forward_discord_alert(text, images, is_egg_alert=False):
         format_discord_egg_alert(text) if is_egg_alert
         else (watch_message or format_discord_event_alert(text))
     )
-    sent = 0
     targets = notification_targets()
     if not targets:
         log.error("تعذر تحويل تنبيه Discord: لا توجد وجهة Telegram محددة.")
-        return sent
-    for chat_id in targets:
-        if is_egg_alert and images:
-            # تنبيه الحيوان وصورته في رسالة Telegram واحدة: الصورة مرفقة بالنص كتعليق.
-            if send_photo(chat_id, images[0], message, small_square=True):
-                sent += 1
-            else:
-                # عند تعذر الصورة، لا نفقد معلومات الحيوان.
-                if send_text(chat_id, message):
-                    sent += 1
-        else:
-            # صور التنبيهات الخاصة تُدمج مع النص وبنفس مقاس صور الحيوانات المصغرة.
+        return 0
+
+    def deliver(chat_id):
+        try:
+            if is_egg_alert and images:
+                return send_photo(chat_id, images[0], message, small_square=True)
+
             if "فيضان البحيرة" in message and images:
-                # صورة الفيضان مرفقة بالتنبيه نفسه وبحجم مصغر مناسب.
-                if send_photo(chat_id, images[0], message, compact=True):
-                    sent += 1
-                else:
-                    if send_text(chat_id, message):
-                        sent += 1
-            elif (watch_message or "ازدهار الفراشات" in message or "سليك ريك" in message) and images:
-                if send_photo(chat_id, images[0], message, small_square=True):
-                    sent += 1
-                else:
-                    if send_text(chat_id, message):
-                        sent += 1
-            else:
-                if send_text(chat_id, message):
-                    sent += 1
-                if not is_egg_alert:
-                    for image_url in images:
-                        send_photo(chat_id, image_url, "🖼️ صورة الحدث من المصدر")
-    log.info("Discord alert forwarded to %s Telegram destinations.", len(targets))
-    return sent
+                return send_photo(chat_id, images[0], message, compact=True)
+
+            if (watch_message or "ازدهار الفراشات" in message or "سليك ريك" in message) and images:
+                return send_photo(chat_id, images[0], message, small_square=True)
+
+            ok = send_text(chat_id, message)
+            if not is_egg_alert:
+                for image_url in images:
+                    send_photo(chat_id, image_url, "🖼️ صورة الحدث من المصدر")
+            return ok
+        except Exception:
+            log.exception("فشل إرسال تنبيه Discord إلى %s", chat_id)
+            return False
+
+    # إرسال جميع وجهات Telegram بالتوازي حتى لا ينتظر كل مستخدم انتهاء إرسال السابق.
+    worker_count = min(20, len(targets))
+    with ThreadPoolExecutor(max_workers=worker_count) as executor:
+        results = list(executor.map(deliver, targets))
+
+    successes = sum(1 for result in results if result)
+    failed = len(targets) - successes
+    log.info(
+        "Discord alert delivery complete: targets=%s successes=%s failed=%s",
+        len(targets), successes, failed
+    )
+    return successes
 
 
 def start_discord_bridge():
