@@ -657,7 +657,17 @@ def parse_html_history(html, page_url=BASE_URL):
             "rarity": rarity,
             "biome": None,
             "egg_price": None,
-            "raw": {"row_text": row_text},
+            "raw": {
+                "row_text": row_text,
+                "url": pet_url,
+                "pet_image": pet_image,
+                "egg_image": egg_image,
+                "row_attributes": {
+                    str(key): clean_text(value)
+                    for key, value in row.attrs.items()
+                    if isinstance(value, (str, int, float))
+                },
+            },
         })
     return records
 
@@ -899,6 +909,12 @@ def check_rare_eggs():
     records = enrich_history_rarity(records)
     record_source_poll(records)
     new_divines = record_divine_history(records)
+    log.info(
+        "DIVINE_TRACKER poll_records=%s detected_divines=%s new_divines=%s",
+        len(records),
+        sum(1 for r in records if isinstance(r, dict) and rarity_key(r.get("rarity")) == "divine"),
+        len(new_divines),
+    )
     for divine in new_divines:
         message = (
             "🚨 تم رصد ظهور ديفاين جديد!\n\n"
