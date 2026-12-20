@@ -70,15 +70,17 @@ MAX_SEEN_OCTOPUS = 1000
 MAX_SENT_EVENT_SLOTS = 500
 
 RARITY_TERMS = {
-    "secret": ("secret", "سري", "سرية", "سكرت"),
+    "secret": ("secret", "سيكريت", "سري", "سرية", "سكرت"),
     "eternal": ("eternal", "أبدي", "أبدية", "إترنال", "اترنال"),
     "divine": ("divine", "إلهي", "إلهية", "ديفاين"),
+    "rare": ("rare", "نادر", "نادرة"),
 }
 
 RARITY_AR = {
-    "secret": "سكرت",
+    "secret": "سيكريت",
     "eternal": "إترنال",
     "divine": "ديفاين",
+    "rare": "نادرة",
 }
 
 BIOME_AR = {
@@ -1216,7 +1218,8 @@ def translate_egg_name(value):
         "stag": "الأيل",
         "glacierhorn rhino": "وحيد القرن جليسيهورن",
     }
-    return known.get(name.lower(), "اسم غير متوفر بالعربية")
+    # Keep source names intact when no approved Arabic translation exists.
+    return known.get(name.lower(), name or "اسم غير متوفر")
 
 
 def translate_alert_location(value):
@@ -1292,29 +1295,59 @@ def extract_discord_embed_alerts(message):
 
 
 def format_discord_egg_alert(raw_text):
-    """Convert the source alert into a clean Arabic-only Telegram message."""
-    text = raw_text or ""
-    text = re.sub(r"<a?:[A-Za-z0-9_]+:\d+>", " ", text)
-    text = re.sub(r"\[([^\]]+)\]\((https?://[^)]+)\)", r"\2", text)
+    """Read egg spawn fields from Discord and preserve source values faithfully."""
+    raw = raw_text or ""
+    text = re.sub(r"<a?:[A-Za-z0-9_]+:\d+>", " ", raw)
+    text = re.sub(r"\[([^\]]+)\]\((https?://[^)]+)\)", r"\1", text)
     text = text.replace("**", " ").replace("__", " ").replace(chr(96), " ")
     text = re.sub(r"https?://discord\.com/channels/\S+", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
 
-    def field(pattern):
-        match = re.search(pattern, text, re.I)
+    labels = (
+        r"Egg|Pet|Animal|Animal Name|Pet Name|Hatched Pet|Hatched Animal|Name|"
+        r"Rarity|Tier|Location|Biome|Spawned|Spawn Time|Appearance Time|"
+        r"Money|Value|Egg Value|Hatched Value|Pet Value|Income|"
+        r"Recommended Speed|Speed|Join Game"
+    )
+    boundary = rf"(?=\s*(?:{labels})\s*:|$)"
+
+    def field(names):
+        match = re.search(rf"(?:^|\s)(?:{names})\s*:\s*(.+?){boundary}", text, re.I)
         return clean_text(match.group(1)).strip("*_ ") if match else ""
 
-    egg_name = field(r"\bEgg\s*:\s*(.+?)(?=\s*(?:Location\s*:|Spawned\s*:|Money\s*:|Recommended\s+Speed\s*:|Join\s+Game\s*:|$))")
-    location = field(r"\bLocation\s*:\s*(.+?)(?=\s*(?:Spawned\s*:|Money\s*:|Recommended\s+Speed\s*:|Join\s+Game\s*:|$))")
-    money_raw = field(r"\bMoney\s*:\s*~?\s*(\$?[\d.,]+\s*[KMBT]?/s)")
-    speed_raw = field(r"\bRecommended\s+Speed\s*:\s*([\d.,]+\s*[KMBT]?)")
-    money = translate_metric(money_raw, per_second=True)
-    speed = translate_metric(speed_raw)
-    game = field(r"\bJoin\s+Game\s*:\s*(https?://\S+)")
-    spawned_match = re.search(r"<t:(\d+):[tTRDdFf]>", raw_text or "")
-    if not spawned_match:
-        spawned_match = re.search(r"\bSpawned\s*:\s*(\d{9,})", text, re.I)
+    egg_value = field(r"Egg")
+    pet_name = field(r"Pet Name|Animal Name|Hatched Pet|Hatched Animal|Pet|Animal|Name")
+    rarity_text = field(r"Rarity|Tier")
 
+    # Some Discord posts encode the egg rarity directly in the Egg field.
+    egg_rarity_key = rarity_key(egg_value)
+    if not rarity_text and egg_rarity_key:
+        rarity_text = egg_value
+
+    egg_name = "" if egg_rarity_key else egg_value
+    if not pet_name and egg_name and not rarity_key(egg_name):
+        # Older layouts used Egg as the creature name; keep that source value.
+        pet_name = egg_name
+
+    location = field(r"Location|Biome")
+    money_raw = field(r"Hatched Value|Pet Value|Egg Value|Value|Money|Income")
+    speed_raw = field(r"Recommended Speed|Speed")
+    game = field(r"Join Game")
+
+    money = clean_text(money_raw).replace("~", "") or "غير متوفر"
+    speed = clean_text(speed_raw) or "غير متوفرة"
+    if money != "غير متوفر":
+        money = re.sub(r"^\$", "", money)
+        money = re.sub(r"\s*/\s*s$", " لكل ثانية", money, flags=re.I)
+    if speed != "غير متوفرة":
+        speed = re.sub(r"^\$", "", speed)
+
+    spawned_match = re.search(r"<t:(\d+):[tTRDdFf]>", raw)
+    if not spawned_match:
+        spawned_match = re.search(
+            r"\b(?:Spawned|Spawn Time|Appearance Time)\s*:\s*(\d{9,})",
+            text, re.I
+        )
     spawned = "غير متوفر"
     if spawned_match:
         try:
@@ -1326,35 +1359,37 @@ def format_discord_egg_alert(raw_text):
         except (ValueError, OverflowError, OSError):
             pass
 
-    # Determine rarity only from an explicit rarity/tier field, never from
-    # arbitrary words elsewhere in an event description.
-    rarity_match = re.search(
-        r"\b(?:Rarity|Tier)\s*:\s*([^|\n,;]+)", text, re.I
+    rarity_key_value = rarity_key(rarity_text)
+    rarity_labels = {
+        "divine": ("✨", "ديفاين"),
+        "eternal": ("♾️", "إترنال"),
+        "secret": ("🔒", "سيكريت"),
+        "rare": ("🥚", "نادرة"),
+    }
+    emoji, rarity_ar = rarity_labels.get(
+        rarity_key_value, ("🥚", "غير محددة")
     )
-    rarity_text = clean_text(rarity_match.group(1)).lower() if rarity_match else ""
-    if any(term in rarity_text for term in RARITY_TERMS["eternal"]):
-        heading = "💎 ظهور بيضة إترنال"
-    elif any(term in rarity_text for term in RARITY_TERMS["secret"]):
-        heading = "🔒 ظهور بيضة سكرت"
-    elif any(term in rarity_text for term in RARITY_TERMS["divine"]):
-        heading = "✨ ظهور بيضة ديفاين"
-    else:
-        heading = "🥚 ظهور بيضة نادرة"
+    heading = (
+        f"{emoji} ظهور بيضة {rarity_ar}!"
+        if rarity_key_value
+        else "🥚 ظهور بيضة — الندرة غير محددة في بلاغ Discord"
+    )
 
     lines = [
         heading,
         "",
-        f"🥚 اسم البيضة / الحيوان: {translate_egg_name(egg_name)}",
+        f"🥚 اسم البيضة: {egg_name or 'غير مذكور في المصدر'}",
+        f"🐾 اسم الحيوان: {translate_egg_name(pet_name) if pet_name else 'غير مذكور في المصدر'}",
+        f"💎 ندرة البيضة: {rarity_ar}",
         f"📍 المنطقة: {translate_alert_location(location)}",
         f"🕒 وقت الظهور: {spawned} بتوقيت السعودية",
-        f"💰 الدخل: {money or 'غير متوفر'}",
-        f"⚡ السرعة المطلوبة: {speed or 'غير متوفرة'}",
+        f"💰 قيمة البيضة / الحيوان بعد التفقيس: {money}",
+        f"⚡ السرعة المطلوبة: {speed}",
     ]
     if game.startswith("https://www.roblox.com/") or game.startswith("https://roblox.com/"):
         lines.extend(["", f"🎮 رابط دخول اللعبة: {game}"])
-    lines.extend(["", "المصدر: عبد الله الحربي"])
+    lines.extend(["", "المصدر: Discord المتصل"])
     return "\n".join(lines)
-
 
 
 def format_lake_flood_spawn_alert(raw_text):
