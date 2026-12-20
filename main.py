@@ -1182,10 +1182,20 @@ def is_discord_event_alert(text):
     return any(term in low for term in event_terms)
 
 
+def is_lake_flood_spawn_alert(text):
+    """Detect the lake-flood announcement that lists possible eggs, not actual spawns."""
+    raw = clean_text(text).lower()
+    return (
+        re.search(r"\\bwhere\\s*:", raw, re.I) is not None
+        and re.search(r"\\bflooded\\s*:", raw, re.I) is not None
+        and re.search(r"possible\\s+eggs\\s*\\(\\s*spawn\\s+chance\\s*\\)", raw, re.I) is not None
+    )
+
+
 def looks_like_egg_alert(text):
     """Only classify explicit egg records; event names and generic spawn words are insufficient."""
     raw = clean_text(text)
-    if not raw or is_discord_event_alert(raw):
+    if not raw or is_lake_flood_spawn_alert(raw) or is_discord_event_alert(raw):
         return False
 
     # Source egg alerts have a structured Egg field. A rarity word alone
@@ -1347,8 +1357,97 @@ def format_discord_egg_alert(raw_text):
 
 
 
+def format_lake_flood_spawn_alert(raw_text):
+    """Render lake-flood possible-egg odds as a fully Arabic event alert."""
+    raw = raw_text or ""
+
+    where_match = re.search(
+        r"\\bWhere\\s*:\\s*(.+?)(?=\\s+Flooded\\s*:|$)", raw, re.I
+    )
+    where_text = clean_text(where_match.group(1)) if where_match else ""
+    location_match = re.match(r"([^()]+)", where_text)
+    location_en = clean_text(location_match.group(1)) if location_match else where_text
+    biome_match = re.search(r"\\(([^,()]+)", where_text)
+    biome_en = clean_text(biome_match.group(1)) if biome_match else ""
+    speed_match = re.search(r"([\\d.,]+\\s*[KMBT])\\s+Speed", where_text, re.I)
+    speed = translate_metric(speed_match.group(1)) if speed_match else "غير محددة"
+
+    location_names = {
+        "alien planet": "كوكب الفضائيين",
+        "aliens biome": "منطقة الفضائيين",
+    }
+    location_ar = location_names.get(location_en.lower(), translate_alert_location(location_en))
+    biome_ar = location_names.get(biome_en.lower(), translate_alert_location(biome_en)) if biome_en else ""
+
+    flooded_match = re.search(
+        r"\\bFlooded\\s*:\\s*(\\d{1,2}:\\d{2}\\s*[AP]M)(?:\\s*\\(([^)]*)\\))?",
+        raw, re.I
+    )
+    if flooded_match:
+        flooded_time = flooded_match.group(1).upper()
+        flooded_time = re.sub(r"\\bAM\\b", "صباحاً", flooded_time, flags=re.I)
+        flooded_time = re.sub(r"\\bPM\\b", "مساءً", flooded_time, flags=re.I)
+        elapsed = clean_text(flooded_match.group(2))
+        if elapsed:
+            elapsed = re.sub(r"\\bminutes?\\s+ago\\b", "دقيقة مضت" if elapsed.lower().startswith("1 ") else "دقائق مضت", elapsed, flags=re.I)
+            elapsed = re.sub(r"\\bhours?\\s+ago\\b", "ساعة مضت" if elapsed.lower().startswith("1 ") else "ساعات مضت", elapsed, flags=re.I)
+            flooded_time += f" ({elapsed})"
+    else:
+        flooded_time = "غير محدد"
+
+    rarity_ar = {
+        "cosmic": "كوني",
+        "secret": "سكرت",
+        "eternal": "إترنال",
+        "divine": "ديفاين",
+    }
+    egg_names = {
+        "jellynova": "جيلي نوفا",
+        "flarefish": "فليرفيش",
+        "tideler": "تايدلر",
+        "abyssjaw": "أبيس جاو",
+        "prismare": "بريزمار",
+    }
+    rows = re.findall(
+        r"([A-Za-z][A-Za-z0-9'-]*)\\s*[·•]\\s*(Cosmic|Secret|Eternal|Divine)\\s*[·•]\\s*([\\d.]+%)",
+        raw, re.I
+    )
+    lines = [
+        "🌊 فيضان البحيرة",
+        "",
+        f"📍 الموقع: {location_ar}",
+    ]
+    if biome_ar:
+        lines.append(f"🗺️ المنطقة الحيوية: {biome_ar}")
+    lines.extend([
+        f"⚡ السرعة المطلوبة: {speed}",
+        f"🕒 وقت الفيضان: {flooded_time}",
+        "",
+        "🥚 البيوض المحتملة (نسبة الظهور):",
+    ])
+    for egg_name, rarity, chance in rows:
+        name_ar = egg_names.get(egg_name.lower(), egg_name)
+        rarity_text = rarity_ar.get(rarity.lower(), rarity)
+        line = f"• {name_ar} — {rarity_text} — {chance}"
+        if egg_name.lower() == "prismare":
+            income_match = re.search(
+                r"Prismare\\s*[·•]\\s*Divine\\s*[·•]\\s*[\\d.]+%\\s*[·•]\\s*\\$?([\\d.,]+\\s*[KMBT])/s",
+                raw, re.I
+            )
+            if income_match:
+                line += f" — الدخل: {translate_metric(income_match.group(1), per_second=True)}"
+        lines.append(line)
+
+    if not rows:
+        lines.append("لم ترد قائمة البيوض المحتملة في نص المصدر.")
+    lines.extend(["", "المصدر: Discord المتصل"])
+    return "\\n".join(lines)
+
+
 def format_discord_event_alert(raw_text):
     """Translate Discord event announcements to a consistent Arabic Telegram message."""
+    if is_lake_flood_spawn_alert(raw_text):
+        return format_lake_flood_spawn_alert(raw_text)
     text = raw_text or ""
     # تحويل طوابع Discord الزمنية إلى توقيت السعودية (UTC+3).
     def local_discord_time(match):
