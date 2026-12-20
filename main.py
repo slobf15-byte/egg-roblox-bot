@@ -1368,7 +1368,9 @@ def format_discord_egg_alert(raw_text):
         except (ValueError, OverflowError, OSError):
             pass
 
-    rarity_key_value = rarity_key(rarity_text)
+    # Prefer the explicit rarity field; if the source puts the rarity in the
+    # egg title/description instead, recover it from the complete original post.
+    rarity_key_value = rarity_key(rarity_text) or rarity_key(raw)
     rarity_labels = {
         "divine": ("✨", "ديفاين"),
         "eternal": ("♾️", "إترنال"),
@@ -1381,7 +1383,7 @@ def format_discord_egg_alert(raw_text):
     heading = (
         f"{emoji} ظهور بيضة {rarity_ar}!"
         if rarity_key_value
-        else "🥚 ظهور بيضة — الندرة غير محددة في بلاغ Discord"
+        else "🥚 ظهور بيضة جديدة!"
     )
 
     lines = [
@@ -1397,7 +1399,7 @@ def format_discord_egg_alert(raw_text):
     ]
     if game.startswith("https://www.roblox.com/") or game.startswith("https://roblox.com/"):
         lines.extend(["", f"🎮 رابط دخول اللعبة: {game}"])
-    lines.extend(["", "المصدر: Discord المتصل"])
+    lines.extend(["", "المصدر: عبدالله الحربي"])
     return "\n".join(lines)
 
 
@@ -1441,7 +1443,7 @@ def format_lake_flood_spawn_alert(raw_text):
 
     rarity_ar = {
         "cosmic": "كوني",
-        "secret": "سكرت",
+        "secret": "سيكريت",
         "eternal": "إترنال",
         "divine": "ديفاين",
     }
@@ -1484,7 +1486,7 @@ def format_lake_flood_spawn_alert(raw_text):
 
     if not rows:
         lines.append("لم ترد قائمة البيوض المحتملة في نص المصدر.")
-    lines.extend(["", "المصدر: Discord المتصل"])
+    lines.extend(["", "المصدر: عبدالله الحربي"])
     return "\n".join(lines)
 
 
