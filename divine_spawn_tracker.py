@@ -171,15 +171,27 @@ def record_divine_history(records):
     """Persist Divine records; first run seeds old rows without sending alerts."""
     data = _load()
     known = {str(x.get("id")) for x in data["events"]}
+    # Local files may disappear on redeploy; consult the durable archive before alerting.
+    if _DATABASE_URL:
+        try:
+            import psycopg
+            with psycopg.connect(_DATABASE_URL, connect_timeout=8) as conn:
+                ids = conn.execute("SELECT id FROM divine_spawn_history").fetchall()
+            known.update(str(row[0]) for row in ids)
+        except Exception:
+            # First startup may not have created the table yet; the normal
+            # PostgreSQL sync below creates it and reports any real write failure.
+            pass
     changed = not data["initialized"]
     divines = [r for r in (records or []) if isinstance(r, dict) and _is_divine(r)]
     newly_observed = []
     # When the archive is first populated, seed the currently visible history
     # silently; only later newly appearing Divine records are treated as new.
-    silent_seed = not data["events"]
+    silent_seed = not known
 
     for record in divines:
         rid = _record_id(record)
+        raw = record.get("raw") if isinstance(record.get("raw"), dict) else {}
         if rid in known:
             # Enrich a previously recorded spawn when the source reveals more metadata later.
             for old in data["events"]:
