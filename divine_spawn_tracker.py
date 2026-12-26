@@ -7,6 +7,7 @@ import hashlib
 import json
 import logging
 import os
+import requests
 from datetime import datetime, timezone, timedelta
 
 HISTORY_FILE = os.getenv("DIVINE_HISTORY_FILE", "divine_spawn_history.json")
@@ -22,6 +23,79 @@ _DATABASE_URL = (
 ).strip()
 _SCHEMA_READY = False
 _MISSING_DSN_WARNED = False
+_SITE_SYNC_WARNED = False
+SITE_INGEST_URL = os.getenv(
+    "DASHBOARD_DIVINE_INGEST_URL",
+    "https://eggslob-control-git-feat-eggslob-dashboard-royal-draw.vercel.app/api/divine/ingest",
+).strip()
+
+
+def _persist_site_archive(data):
+    """Send unsynced Divine-only records to the website archive; never sends Telegram."""
+    global _SITE_SYNC_WARNED
+    token = (
+        os.getenv("BOT_INGEST_TOKEN", "")
+        or os.getenv("DASHBOARD_INGEST_TOKEN", "")
+    ).strip()
+    if not token or not SITE_INGEST_URL:
+        if not _SITE_SYNC_WARNED:
+            log.error(
+                "Website Divine archive sync is not configured: set BOT_INGEST_TOKEN "
+                "on the bot host (same secret as the website)."
+            )
+            _SITE_SYNC_WARNED = True
+        return 0
+
+    synced = 0
+    changed = False
+    for item in data.get("events", []):
+        if not isinstance(item, dict) or item.get("site_synced_at"):
+            continue
+        payload = {
+            "source_event_id": str(item.get("id") or ""),
+            "divine_name": _clean(item.get("name")) or "Divine",
+            "rarity": _clean(item.get("rarity")) or "Divine",
+            "location": _clean(item.get("biome")) or None,
+            "spawn_time": _clean(item.get("spawned")) or None,
+            "observed_at": _clean(item.get("observed_at")) or None,
+            "source_name": "Eggslob Divine Tracker",
+            "source_url": _clean(item.get("url")) or None,
+            "pet_image": _clean(item.get("pet_image")) or None,
+            "egg_image": _clean(item.get("egg_image")) or None,
+            "raw_payload": {
+                "source": item.get("source") or "live_history",
+                "raw": item.get("raw") if isinstance(item.get("raw"), dict) else {},
+            },
+        }
+        if not payload["source_event_id"]:
+            continue
+        try:
+            response = requests.post(
+                SITE_INGEST_URL,
+                json=payload,
+                headers={"Authorization": "Bearer " + token},
+                timeout=6,
+            )
+            response.raise_for_status()
+            result = response.json()
+            if result.get("ok"):
+                item["site_synced_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+                changed = True
+                synced += 1
+            else:
+                log.warning(
+                    "Website Divine archive rejected record: %s",
+                    result.get("error", "unknown_error"),
+                )
+        except Exception as exc:
+            # Keep the local JSON backup pending; the next poll retries it.
+            log.warning("Website Divine archive sync failed; will retry: %s", exc)
+
+    if changed:
+        _save(data)
+    if synced:
+        log.info("Website Divine archive sync complete; records synced=%s", synced)
+    return synced
 
 
 def _clean(value):
@@ -231,6 +305,7 @@ def record_divine_history(records):
 
     # This also migrates records collected before PostgreSQL was configured.
     _persist_postgres(data["events"])
+    _persist_site_archive(data)
     return newly_observed
 
 
