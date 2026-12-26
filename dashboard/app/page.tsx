@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useState} from "react";
 import {Activity,Archive,Clock3,Gem,Radio,RefreshCw,History} from "lucide-react";
 type A={id:number;alert_type:string;rarity:string;egg_name:string|null;pet_name:string|null;location:string|null;income:string|null;speed:string|null;image_url:string|null;spawn_at:string|null;created_at:string;message_text?:string|null};
-type Dv={id:number;pet_name:string;location:string|null;spawn_at:string|null;observed_at:string;image_url:string|null;rarity:string;source_name:string};
+type Dv={id:number;egg_name?:string|null;pet_name:string;location:string|null;spawn_at:string|null;observed_at:string;image_url:string|null;rarity:string;source_name:string};
 type D={alerts:A[];divines:Dv[];totals:{total:number;today:number};heartbeat:{status:string;last_seen_at:string|null}|null};
 const fmt=(v:string|null)=>v?new Intl.DateTimeFormat("ar-SA",{dateStyle:"medium",timeStyle:"medium",timeZone:"Asia/Riyadh"}).format(new Date(v)):"غير مسجل";
 export default function Home(){
