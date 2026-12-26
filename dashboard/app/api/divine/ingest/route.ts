@@ -11,12 +11,12 @@ function parseTimestamp(value: unknown, fallback: string | null = null): string 
   let normalized = raw;
   // The source history timestamps without an explicit zone are interpreted
   // as Saudi local time, matching the bot's existing Divine analyzer.
-  if (/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}(?::\\d{2})?$/.test(raw)) {
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?::\d{2})?$/.test(raw)) {
     normalized = raw.replace(" ", "T") + RIYADH_OFFSET;
-  } else if (/^\\d{4}-\\d{2}-\\d{2}$/.test(raw)) {
+  } else if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
     normalized = raw + "T00:00:00" + RIYADH_OFFSET;
-  } else if (/^\\d{4}-\\d{2}-\\d{2}T.*$/.test(raw)
-      && !/(Z|[+-]\\d{2}:?\\d{2})$/i.test(raw)) {
+  } else if (/^\d{4}-\d{2}-\d{2}T.*$/.test(raw)
+      && !/(Z|[+-]\d{2}:?\d{2})$/i.test(raw)) {
     normalized = raw + RIYADH_OFFSET;
   }
   const parsed = new Date(normalized);
