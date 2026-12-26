@@ -21,13 +21,13 @@ FIELD_LABELS = (
 
 def _field(raw, names):
     pattern = (
-        r"(?:^|\\s)(?:" + names + r")\\s*:\\s*(.*?)"
-        r"(?=\\s*(?:" + FIELD_LABELS + r")\\s*:|$)"
+        r"(?:^|\s)(?:" + names + r")\s*:\s*(.*?)"
+        r"(?=\s*(?:" + FIELD_LABELS + r")\s*:|$)"
     )
     match = re.search(pattern, raw or "", re.IGNORECASE | re.DOTALL)
     if not match:
         return None
-    return re.sub(r"\\s+", " ", match.group(1)).strip(" *_")
+    return re.sub(r"\s+", " ", match.group(1)).strip(" *_")
 
 
 def _send(raw_text, formatted_text, images, is_egg_alert, source_event_id):
@@ -53,7 +53,7 @@ def _send(raw_text, formatted_text, images, is_egg_alert, source_event_id):
     speed = _field(raw, r"Recommended Speed|Speed")
     game_url = _field(raw, r"Join Game")
 
-    stamp = re.search(r"<t:(\\d+):[tTRDdFf]>", raw)
+    stamp = re.search(r"<t:(\d+):[tTRDdFf]>", raw)
     spawn_at = (
         datetime.fromtimestamp(int(stamp.group(1)), timezone.utc).isoformat()
         if stamp else None
