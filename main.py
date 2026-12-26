@@ -19,6 +19,7 @@ from bs4 import BeautifulSoup
 from divine_spawn_tracker import record_divine_history
 from divine_cycle_monitor import record_source_poll
 from divine_pattern_analyzer import analyze as analyze_divine_patterns
+from dashboard_bridge import publish_alert_async
 
 # =========================================================
 # EGGSLOB BOT - نسخة محسنة لتنبيهات البيوض
@@ -1680,12 +1681,14 @@ def format_secret_watch_alert(raw_text):
     return None
 
 
-def forward_discord_alert(text, images, is_egg_alert=False):
+def forward_discord_alert(text, images, is_egg_alert=False, source_event_id=None):
     watch_message = None if is_egg_alert else format_secret_watch_alert(text)
     message = (
         format_discord_egg_alert(text) if is_egg_alert
         else (watch_message or format_discord_event_alert(text))
     )
+    # حفظ نسخة للوحة الإدارة والمشتركين في الخلفية دون تعطيل تنبيهات Telegram.
+    publish_alert_async(text, message, images, is_egg_alert, source_event_id)
     targets = notification_targets()
     if not targets:
         log.error("تعذر تحويل تنبيه Discord: لا توجد وجهة Telegram محددة.")
@@ -1822,16 +1825,19 @@ def start_discord_bridge():
         # كل Embed يمثل تنبيهاً مستقلاً، مع إبقاء صورة الحيوان مع بياناته.
         embed_payloads = extract_discord_embed_alerts(message)
         if embed_payloads:
-            for embed_text, embed_images in embed_payloads:
+            for embed_index, (embed_text, embed_images) in enumerate(embed_payloads):
                 if not embed_text:
                     continue
                 embed_is_egg = looks_like_egg_alert(embed_text)
                 await __import__("asyncio").to_thread(
-                    forward_discord_alert, embed_text, embed_images, embed_is_egg
+                    forward_discord_alert, embed_text, embed_images, embed_is_egg,
+                    f"{message_id}:{embed_index}"
                 )
         else:
             # دعم الرسائل التي لا تحتوي على Embeds.
-            await __import__("asyncio").to_thread(forward_discord_alert, text, images, is_egg_alert)
+            await __import__("asyncio").to_thread(
+                forward_discord_alert, text, images, is_egg_alert, message_id
+            )
         discord_seen.add(message_id)
         save_discord_seen()
 
