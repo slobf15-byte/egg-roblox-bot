@@ -15,6 +15,16 @@ const eventCalendar:CalendarEvent[]=[
  {title:"Wrath of Krampus",start:"2026-12-12T18:00:00+03:00",end:"2026-12-16T22:00:00+03:00",image:"https://tr.rbxcdn.com/180DAY-05c86dbecad53298b3b57adb958454f2/256/144/Image/Png/NoFilter",kind:"past",description:"افتتاح عالم الكريسماس وظهور Krampus"},
  {title:"A Strange Chill",start:"2026-12-05T18:00:00+03:00",end:"2026-12-10T09:00:00+03:00",image:"https://tr.rbxcdn.com/180DAY-ebdc7bef339b845ae2054d3ccd32839f/256/144/Image/Png/NoFilter",kind:"past",description:"بداية الشتاء وآثار المخلوق الغامض"}
 ];
+const eventArabic:Record<string,{title:string;description:string}> = {
+ "krampus final showdown":{title:"المواجهة الأخيرة مع كرامبوس",description:"المواجهة الأخيرة لإنقاذ أجواء الكريسماس."},
+ "new biome is coming!":{title:"عالم جديد قادم!",description:"استعد لاستكشاف عالم جديد داخل كهف مليء بالكريستالات والبيض."},
+ "christmas admin abuse #3":{title:"فعالية الإدارة الخاصة بعيد الميلاد #3",description:"فعالية خاصة بالهدايا ومفاجآت الإدارة بمناسبة عيد الميلاد."},
+ "krampus is coming":{title:"كرامبوس قادم",description:"استعد لاقتحام قلعة كرامبوس وإنقاذ سانتا."},
+ "wrath of krampus":{title:"غضب كرامبوس",description:"اكتشف أحداث عالم الكريسماس وظهور كرامبوس."},
+ "a strange chill":{title:"برودة غامضة",description:"بداية الشتاء وظهور آثار المخلوق الغامض."}
+};
+function arabicEventTitle(title:string){return eventArabic[title.trim().toLowerCase()]?.title??"فعالية جديدة في سرقة البيض"}
+function arabicEventDescription(title:string,description:string){return eventArabic[title.trim().toLowerCase()]?.description??"تابع تفاصيل الفعالية ومواعيدها داخل لعبة سرقة البيض."}
 const dateLabel=(v:string)=>new Intl.DateTimeFormat("ar-SA",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Riyadh"}).format(new Date(v));
 function durationLabel(ms:number){const total=Math.max(0,Math.floor(ms/1000)),days=Math.floor(total/86400),hours=Math.floor(total%86400/3600),mins=Math.floor(total%3600/60);return days?days+" يوم "+hours+" ساعة":hours?hours+" ساعة "+mins+" دقيقة":mins+" دقيقة"}
 function countdown(ms:number){if(ms<=0)return "00:00:00";const t=Math.floor(ms/1000),d=Math.floor(t/86400),h=Math.floor(t%86400/3600),m=Math.floor(t%3600/60),sec=t%60;return (d?d+"ي ":"")+[h,m,sec].map(x=>String(x).padStart(2,"0")).join(":")}
@@ -30,7 +40,7 @@ function EventBanner(){
  useEffect(()=>{
   let alive=true;
   const loadEvents=async()=>{try{const r=await fetch("/api/events",{cache:"no-store"});if(!r.ok)return;const payload=await r.json();if(!alive||!Array.isArray(payload.events)||payload.events.length===0)return;
-   const liveEvents:CalendarEvent[]=payload.events.map((x:{id:string;title:string;description?:string;start:string;end:string;image?:string})=>({title:x.title,start:x.start,end:x.end,image:x.image||"",kind:Date.now()<Date.parse(x.start)?"upcoming":Date.now()<Date.parse(x.end)?"live":"past",description:x.description||"فعالية رسمية في Steal An Egg"}));
+   const liveEvents:CalendarEvent[]=payload.events.map((x:{id:string;title:string;description?:string;start:string;end:string;image?:string})=>{const fallback=eventCalendar.find(item=>item.title.toLowerCase()===x.title.trim().toLowerCase());return {title:x.title,start:x.start,end:x.end,image:x.image||fallback?.image||"",kind:Date.now()<Date.parse(x.start)?"upcoming":Date.now()<Date.parse(x.end)?"live":"past",description:x.description||"فعالية رسمية في Steal An Egg"};});
    setEvents(liveEvents);
   }catch{}};
   loadEvents();const poll=setInterval(loadEvents,300000);return()=>{alive=false;clearInterval(poll)};
@@ -42,11 +52,12 @@ function EventBanner(){
  const onTouchStart=(event:React.TouchEvent<HTMLElement>)=>setGesture({x:event.touches[0].clientX,y:event.touches[0].clientY});
  const onTouchEnd=(event:React.TouchEvent<HTMLElement>)=>{if(!gesture)return;const dx=event.changedTouches[0].clientX-gesture.x,dy=event.changedTouches[0].clientY-gesture.y;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.2)move(dx<0?1:-1);setGesture(null)};
  return <section className="hero" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onMouseDown={event=>setGesture({x:event.clientX,y:event.clientY})} onMouseUp={event=>{if(gesture){const dx=event.clientX-gesture.x;if(Math.abs(dx)>55)move(dx<0?1:-1);setGesture(null)}}} style={{position:"relative",overflow:"hidden",minHeight:190,padding:0,display:"flex",alignItems:"stretch",borderRadius:22,touchAction:"pan-y",userSelect:"none",cursor:"grab"}}>
-  <div style={{position:"absolute",inset:0,backgroundImage:"linear-gradient(90deg,rgba(8,10,18,.98) 0%,rgba(8,10,18,.88) 45%,rgba(8,10,18,.22) 100%)"+(e.image?",url("+e.image+")":""),backgroundPosition:"center",backgroundSize:"cover",opacity:1,transition:"background-image .35s ease"}}/>
+  {e.image&&<img src={e.image} alt="" aria-hidden="true" onError={event=>{event.currentTarget.style.display="none"}} style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"cover",objectPosition:"center"}}/>}
+  <div style={{position:"absolute",inset:0,background:"linear-gradient(90deg,rgba(8,10,18,.98) 0%,rgba(8,10,18,.88) 45%,rgba(8,10,18,.30) 100%)"}}/>
   <div style={{position:"relative",zIndex:1,padding:"22px 24px",width:"100%",display:"flex",flexDirection:"column",justifyContent:"center",gap:7,pointerEvents:"none"}}>
    <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}><span className="eyebrow">STEAL AN EGG · EVENT TRACKER</span><span style={{fontSize:11,padding:"4px 9px",borderRadius:20,background:status==="مباشر الآن"?"rgba(40,190,120,.2)":status==="قادم"?"rgba(80,150,255,.2)":"rgba(255,255,255,.13)",border:"1px solid rgba(255,255,255,.2)"}}>{status}</span></div>
-   <h1 style={{fontSize:25,margin:"2px 0"}}>{e.title}</h1>
-   <p style={{margin:0,maxWidth:520,fontSize:13,color:"rgba(255,255,255,.82)"}}>{e.description}</p>
+   <h1 style={{fontSize:25,margin:"2px 0"}}>{arabicEventTitle(e.title)}</h1>
+   <p style={{margin:0,maxWidth:520,fontSize:13,color:"rgba(255,255,255,.82)"}}>{arabicEventDescription(e.title,e.description)}</p>
    <div style={{display:"flex",gap:14,flexWrap:"wrap",fontSize:11,color:"rgba(255,255,255,.82)"}}><span>البداية: {dateLabel(e.start)}</span><span>{status==="انتهى"?"النهاية: ":"ينتهي: "}{dateLabel(e.end)}</span>{status==="انتهى"?<span>المدة: {durationLabel(end-start)}</span>:<span>{now<start?"يبدأ بعد: ":"المتبقي: "}{countdown(remaining)}</span>}</div>
    <div style={{fontSize:11,color:"rgba(255,255,255,.65)",marginTop:3}}>اسحب للتقليب · يتغير تلقائياً كل 6 ثوانٍ · {safeIndex+1}/{events.length}</div>
   </div>
