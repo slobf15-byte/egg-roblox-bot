@@ -59,7 +59,7 @@ function EventBanner(){
    <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}><span className="eyebrow">STEAL AN EGG · EVENT TRACKER</span><span style={{fontSize:11,padding:"4px 9px",borderRadius:20,background:status==="مباشر الآن"?"rgba(40,190,120,.2)":status==="قادم"?"rgba(80,150,255,.2)":"rgba(255,255,255,.13)",border:"1px solid rgba(255,255,255,.2)"}}>{status}</span></div>
    <h1 style={{fontSize:25,margin:"2px 0"}}>{arabicEventTitle(e.title)}</h1>
    <p style={{margin:0,maxWidth:520,fontSize:13,color:"rgba(255,255,255,.82)"}}>{arabicEventDescription(e.title,e.description)}</p>
-   <div style={{display:"flex",gap:14,flexWrap:"wrap",fontSize:11,color:"rgba(255,255,255,.82)"}}><span>البداية: {dateLabel(e.start)}</span><span>{status==="انتهى"?"النهاية: ":"ينتهي: "}{dateLabel(e.end)}</span>{status==="انتهى"?<span>المدة: {durationLabel(end-start)}</span>:<span>{now<start?"يبدأ بعد: ":"المتبقي: "}{countdown(remaining)}</span>}</div>
+   <div style={{display:"flex",gap:14,flexWrap:"wrap",fontSize:11,color:"rgba(255,255,255,.82)"}}><span>البداية: {dateLabel(e.start)}</span><span>{status==="مباشر الآن"?"ينتهي: ":"يبدأ: "}{dateLabel(e.end)}</span>{<span>{now<start?"يبدأ بعد: ":"المتبقي: "}{countdown(remaining)}</span>}</div>
    <div style={{fontSize:11,color:"rgba(255,255,255,.65)",marginTop:3}}>اسحب للتقليب · يتغير تلقائياً كل 6 ثوانٍ · {safeIndex+1}/{visibleEvents.length}</div>
   </div>
  </section>
