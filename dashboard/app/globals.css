@@ -59,3 +59,21 @@ button{font-family:inherit}
  .shell{padding:18px 14px 40px}.top{align-items:flex-start;padding:14px}.brand{gap:11px}.logo{width:50px;height:50px;flex:0 0 50px}.alert{grid-template-columns:48px minmax(0,1fr);padding:14px}.alert>div:nth-child(2){min-width:0}.rarity-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.stats{grid-template-columns:1fr 1fr}.egg-icon{width:46px;height:46px}.rarity{grid-column:2;justify-self:start}.hero{padding:22px}.section-head{align-items:flex-start}.top .pill{font-size:11px;padding:7px 9px}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
+
+/* Royal emerald visitor guestbook */
+.visitor-panel{background:linear-gradient(145deg,#101f18,#0b1712);border-color:rgba(201,164,91,.42)}
+.visitor-form{display:grid;gap:8px;padding:16px;margin:16px 0;border:1px solid rgba(201,164,91,.25);border-radius:14px;background:rgba(4,13,9,.45)}
+.visitor-form label{font-size:12px;color:#e8d4a4}
+.visitor-form input,.visitor-form textarea{width:100%;padding:12px 13px;border:1px solid rgba(201,164,91,.3);border-radius:9px;background:#08130e;color:var(--text);font:inherit;outline:none;resize:vertical}
+.visitor-form input:focus,.visitor-form textarea:focus{border-color:var(--gold);box-shadow:0 0 0 2px rgba(201,164,91,.12)}
+.visitor-form-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:4px}
+.visitor-notice{margin:3px 0 0;color:#f0d38d;font-size:13px}
+.visitor-messages{display:grid;gap:10px}
+.visitor-message{display:flex;align-items:flex-start;gap:12px;padding:14px 15px;border:1px solid rgba(201,164,91,.23);border-radius:5px 16px 5px 16px;background:linear-gradient(120deg,rgba(20,43,30,.92),rgba(10,24,17,.96))}
+.visitor-avatar{width:36px;height:36px;flex:0 0 36px;display:grid;place-items:center;border:1px solid rgba(201,164,91,.5);border-radius:50%;background:rgba(201,164,91,.1);color:var(--gold-bright)}
+.visitor-message-body{min-width:0;flex:1}
+.visitor-message-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.visitor-message-head b{color:#f1dca8;font-size:13px}
+.visitor-message-head time{color:var(--muted);font-size:10px}
+.visitor-message p{margin:7px 0 0;color:#e8eee8;font-size:13px;line-height:1.8;overflow-wrap:anywhere;white-space:pre-wrap}
+@media(max-width:520px){.visitor-form{padding:12px}.visitor-message{padding:12px}.visitor-message-head time{width:100%}}
