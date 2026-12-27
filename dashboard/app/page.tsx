@@ -5,6 +5,36 @@ type A={id:number;alert_type:string;rarity:string;egg_name:string|null;pet_name:
 type Dv={id:number;egg_name?:string|null;pet_name:string;location:string|null;spawn_at:string|null;observed_at:string;image_url:string|null;rarity:string;source_name:string};
 type D={alerts:A[];divines:Dv[];totals:{total:number;today:number};heartbeat:{status:string;last_seen_at:string|null}|null};
 const fmt=(v:string|null)=>v?new Intl.DateTimeFormat("ar-SA",{dateStyle:"medium",timeStyle:"medium",timeZone:"Asia/Riyadh"}).format(new Date(v)):"غير مسجل";
+
+type CalendarEvent={title:string;start:string;end:string;image:string;kind:"live"|"upcoming"|"past";description:string};
+const eventCalendar:CalendarEvent[]=[
+ {title:"Krampus Final Showdown",start:"2026-12-25T18:00:00+03:00",end:"2026-12-29T20:00:00+03:00",image:"https://tr.rbxcdn.com/180DAY-aab2509e1ef1ca96b8e148ff4960256e/576/324/Image/Png/NoFilter",kind:"live",description:"المواجهة الأخيرة لإنقاذ الكريسماس"},
+ {title:"New Biome is Coming!",start:"2027-01-02T18:00:00+03:00",end:"2027-01-07T18:00:00+03:00",image:"https://tr.rbxcdn.com/180DAY-4ceb7c4d8c988e92ba82dcc5362f3fb8/256/144/Image/Png/NoFilter",kind:"upcoming",description:"عالم جديد داخل كهف مليء بالكريستالات والبيض"},
+ {title:"Christmas Admin Abuse #3",start:"2026-12-26T18:00:00+03:00",end:"2026-12-26T19:00:00+03:00",image:"https://tr.rbxcdn.com/180DAY-927e59e5932888f6b19be8aaebab3fa8/256/144/Image/Png/NoFilter",kind:"past",description:"فعالية الهدايا والإدارة الخاصة بعيد الميلاد"},
+ {title:"Krampus Is Coming",start:"2026-12-19T18:00:00+03:00",end:"2026-12-21T22:00:00+03:00",image:"https://tr.rbxcdn.com/180DAY-698639d8217d0f02d28896f339766cda/256/144/Image/Png/NoFilter",kind:"past",description:"اقتحام قلعة Krampus وإنقاذ Santa"},
+ {title:"Wrath of Krampus",start:"2026-12-12T18:00:00+03:00",end:"2026-12-16T22:00:00+03:00",image:"https://tr.rbxcdn.com/180DAY-05c86dbecad53298b3b57adb958454f2/256/144/Image/Png/NoFilter",kind:"past",description:"افتتاح عالم الكريسماس وظهور Krampus"},
+ {title:"A Strange Chill",start:"2026-12-05T18:00:00+03:00",end:"2026-12-10T09:00:00+03:00",image:"https://tr.rbxcdn.com/180DAY-ebdc7bef339b845ae2054d3ccd32839f/256/144/Image/Png/NoFilter",kind:"past",description:"بداية الشتاء وآثار المخلوق الغامض"}
+];
+const dateLabel=(v:string)=>new Intl.DateTimeFormat("ar-SA",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Riyadh"}).format(new Date(v));
+function durationLabel(ms:number){const total=Math.max(0,Math.floor(ms/1000)),days=Math.floor(total/86400),hours=Math.floor(total%86400/3600),mins=Math.floor(total%3600/60);return days?days+" يوم "+hours+" ساعة":hours?hours+" ساعة "+mins+" دقيقة":mins+" دقيقة"}
+function countdown(ms:number){if(ms<=0)return "00:00:00";const t=Math.floor(ms/1000),d=Math.floor(t/86400),h=Math.floor(t%86400/3600),m=Math.floor(t%3600/60),sec=t%60;return (d?d+"ي ":"")+[h,m,sec].map(x=>String(x).padStart(2,"0")).join(":")}
+function EventBanner(){
+ const [now,setNow]=useState(Date.now()),[active,setActive]=useState(0);
+ useEffect(()=>{const clock=setInterval(()=>setNow(Date.now()),1000),rotate=setInterval(()=>setActive(i=>(i+1)%eventCalendar.length),8000);return()=>{clearInterval(clock);clearInterval(rotate)}},[]);
+ const e=eventCalendar[active],start=Date.parse(e.start),end=Date.parse(e.end),status=now<start?"قادم":now<end?"مباشر الآن":"انتهى";
+ const remaining=now<start?start-now:end-now;
+ return <section className="hero" style={{position:"relative",overflow:"hidden",minHeight:190,padding:0,display:"flex",alignItems:"stretch",borderRadius:22}}>
+  <div style={{position:"absolute",inset:0,backgroundImage:"linear-gradient(90deg,rgba(8,10,18,.98) 0%,rgba(8,10,18,.88) 45%,rgba(8,10,18,.22) 100%),url("+e.image+")",backgroundPosition:"center",backgroundSize:"cover",opacity:1}}/>
+  <div style={{position:"relative",zIndex:1,padding:"22px 24px",width:"100%",display:"flex",flexDirection:"column",justifyContent:"center",gap:7}}>
+   <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}><span className="eyebrow">STEAL AN EGG · EVENT TRACKER</span><span style={{fontSize:11,padding:"4px 9px",borderRadius:20,background:e.kind==="live"?"rgba(40,190,120,.2)":e.kind==="upcoming"?"rgba(80,150,255,.2)":"rgba(255,255,255,.13)",border:"1px solid rgba(255,255,255,.2)"}}>{status}</span></div>
+   <h1 style={{fontSize:25,margin:"2px 0"}}>{e.title}</h1>
+   <p style={{margin:0,maxWidth:520,fontSize:13,color:"rgba(255,255,255,.82)"}}>{e.description}</p>
+   <div style={{display:"flex",gap:14,flexWrap:"wrap",fontSize:11,color:"rgba(255,255,255,.82)"}}><span>البداية: {dateLabel(e.start)}</span><span>{e.kind==="past"?"النهاية: ":"ينتهي: "}{dateLabel(e.end)}</span>{e.kind==="past"?<span>المدة: {durationLabel(end-start)}</span>:<span>{now<start?"يبدأ بعد: ":"المتبقي: "}{countdown(remaining)}</span>}</div>
+   <div style={{display:"flex",alignItems:"center",gap:6,marginTop:5}}>{eventCalendar.map((item,i)=><button key={item.title} aria-label={"عرض "+item.title} onClick={()=>setActive(i)} style={{width:i===active?23:7,height:7,border:0,borderRadius:10,background:i===active?"var(--gold,#e8bd63)":"rgba(255,255,255,.45)",padding:0,cursor:"pointer"}}/>)}</div>
+  </div>
+ </section>
+}
+
 export default function Home(){
  const [d,S]=useState<D|null>(null),[f,F]=useState("الكل"),[loading,L]=useState(true),[archiveTab,T]=useState<"old"|"divine">("old"),[archivePage,AP]=useState(0);
  async function load(){try{const r=await fetch("/api/alerts",{cache:"no-store"});if(r.ok)S(await r.json())}finally{L(false)}}
@@ -13,7 +43,7 @@ export default function Home(){
  const last=d?.alerts?.[0];\n const archiveRows=archiveTab==="old"?(d?.alerts??[]):(d?.divines??[]);\n const archivePageSize=6;\n const archivePageCount=Math.max(1,Math.ceil(archiveRows.length/archivePageSize));\n const visibleOldRows=(d?.alerts??[]).slice(archivePage*archivePageSize,(archivePage+1)*archivePageSize);\n const visibleDivineRows=(d?.divines??[]).slice(archivePage*archivePageSize,(archivePage+1)*archivePageSize);
  return <main className="shell">
  <header className="top"><div className="brand"><div className="logo">🥚</div><div><b style={{fontSize:20}}>EGGSLOB</b><div className="muted" style={{fontSize:12}}>مركز تنبيهات البيض</div></div></div><div className="pill"><Radio size={13} style={{display:"inline",marginLeft:6}}/>{d?.heartbeat?.status==="online"?"البوت متصل":"بانتظار اتصال البوت"}</div></header>
- <section className="hero"><div className="eyebrow">LIVE SPAWN TRACKER</div><h1>كل ظهور.. في وقته</h1><p>تابع تنبيهات البيض والحيوانات فور وصولها، واستعرض سجل الرصد السابق وسجل الديفاينات المحفوظة.</p></section>
+ <EventBanner/>
  <section className="stats"><div className="stat"><span><Activity size={14} style={{display:"inline",marginLeft:5}}/>تنبيهات اليوم</span><strong>{d?.totals?.today??"—"}</strong></div><div className="stat"><span><Archive size={14} style={{display:"inline",marginLeft:5}}/>إجمالي سجل الرصد</span><strong>{d?.totals?.total??"—"}</strong></div><div className="stat"><span><Gem size={14} style={{display:"inline",marginLeft:5}}/>الديفاينات المحفوظة</span><strong>{d?.divines?.length??"—"}</strong></div></section>
  <div className="section-head"><h2><Radio size={19} style={{display:"inline",color:"var(--gold)",marginLeft:8}}/>آخر التنبيهات</h2><button className="btn" onClick={load}><RefreshCw size={15} style={{display:"inline",marginLeft:6}}/>تحديث</button></div>
  <div className="filters">{["الكل","Divine","Eternal","Secret"].map(x=><button key={x} className={f===x?"active":""} onClick={()=>F(x)}>{x}</button>)}</div>
