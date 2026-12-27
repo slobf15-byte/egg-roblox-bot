@@ -40,7 +40,12 @@ export default function Home(){
  async function load(){try{const r=await fetch("/api/alerts",{cache:"no-store"});if(r.ok)S(await r.json())}finally{L(false)}}
  useEffect(()=>{load();const t=setInterval(load,15000);return()=>clearInterval(t)},[]);
  const list=useMemo(()=>f==="الكل"?(d?.alerts??[]):(d?.alerts??[]).filter(x=>x.rarity.toLowerCase().includes(f.toLowerCase())),[d,f]);
- const last=d?.alerts?.[0];\n const archiveRows=archiveTab==="old"?(d?.alerts??[]):(d?.divines??[]);\n const archivePageSize=6;\n const archivePageCount=Math.max(1,Math.ceil(archiveRows.length/archivePageSize));\n const visibleOldRows=(d?.alerts??[]).slice(archivePage*archivePageSize,(archivePage+1)*archivePageSize);\n const visibleDivineRows=(d?.divines??[]).slice(archivePage*archivePageSize,(archivePage+1)*archivePageSize);
+ const last=d?.alerts?.[0];
+ const archiveRows=archiveTab==="old"?(d?.alerts??[]):(d?.divines??[]);
+ const archivePageSize=6;
+ const archivePageCount=Math.max(1,Math.ceil(archiveRows.length/archivePageSize));
+ const visibleOldRows=(d?.alerts??[]).slice(archivePage*archivePageSize,(archivePage+1)*archivePageSize);
+ const visibleDivineRows=(d?.divines??[]).slice(archivePage*archivePageSize,(archivePage+1)*archivePageSize);
  return <main className="shell">
  <header className="top"><div className="brand"><div className="logo">🥚</div><div><b style={{fontSize:20}}>EGGSLOB</b><div className="muted" style={{fontSize:12}}>مركز تنبيهات البيض</div></div></div><div className="pill"><Radio size={13} style={{display:"inline",marginLeft:6}}/>{d?.heartbeat?.status==="online"?"البوت متصل":"بانتظار اتصال البوت"}</div></header>
  <EventBanner/>
