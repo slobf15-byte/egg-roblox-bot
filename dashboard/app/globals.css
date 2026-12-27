@@ -168,3 +168,21 @@ body:before{opacity:.14;background-image:linear-gradient(45deg,transparent 46%,r
  .notification-card{padding:13px}
 }
 @media(max-width:420px){.visitor-log-toolbar{flex-direction:column}.visitor-log-toolbar .btn{align-self:flex-start}}
+
+/* Compact visitor dialog and newest-to-oldest alert paging */
+.stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.visitor-stat{width:100%;text-align:right;color:var(--text);font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.visitor-stat small{color:var(--jade);font-size:11px;margin-top:2px}
+.alert-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 2px 28px}
+.visitor-dialog-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:18px;background:rgba(3,7,15,.78);backdrop-filter:blur(7px)}
+.visitor-dialog{width:min(680px,100%);max-height:min(78vh,720px);display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(49,212,194,.4);border-radius:8px 22px 8px 22px;background:linear-gradient(145deg,#17243a,#0d1525);box-shadow:0 24px 80px rgba(0,0,0,.55)}
+.visitor-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 20px;border-bottom:1px solid var(--line)}
+.visitor-dialog-head h2{display:flex;align-items:center;gap:9px;margin:0;color:#ffe0a7;font-size:19px}
+.visitor-dialog-head p{margin:4px 0 0;color:var(--muted);font-size:12px}
+.dialog-close{width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:#1a2a40;color:var(--text);cursor:pointer}
+.visitor-dialog-feed{padding:14px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;display:grid;gap:10px}
+.visitor-dialog-item{padding:13px 15px;border:1px solid rgba(230,169,78,.24);border-radius:5px 15px 5px 15px;background:linear-gradient(110deg,#1a2b43,#111a2a)}
+.visitor-dialog-item>b{display:block;margin-top:10px;color:#ffe0a7;font-size:13px}
+.visitor-dialog-item p{margin:6px 0 0;line-height:1.8;font-size:13px;overflow-wrap:anywhere;white-space:pre-wrap}
+.visitor-dialog-foot{padding:10px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:11px}
+@media(max-width:700px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.visitor-dialog-backdrop{padding:10px}.visitor-dialog{max-height:82vh}.alert-pagination .btn{padding:8px 10px;font-size:12px}}
