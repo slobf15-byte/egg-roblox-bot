@@ -41,14 +41,15 @@ function EventBanner(){
   let alive=true;
   const loadEvents=async()=>{try{const r=await fetch("/api/events",{cache:"no-store"});if(!r.ok)return;const payload=await r.json();if(!alive||!Array.isArray(payload.events)||payload.events.length===0)return;
    const liveEvents:CalendarEvent[]=payload.events.map((x:{id:string;title:string;description?:string;start:string;end:string;image?:string})=>{const fallback=eventCalendar.find(item=>item.title.toLowerCase()===x.title.trim().toLowerCase());return {title:x.title,start:x.start,end:x.end,image:x.image||fallback?.image||"",kind:Date.now()<Date.parse(x.start)?"upcoming":Date.now()<Date.parse(x.end)?"live":"past",description:x.description||"فعالية رسمية في Steal An Egg"};});
-   setEvents(liveEvents);
+   setEvents(liveEvents.filter(item=>Date.parse(item.end)>Date.now()));
   }catch{}};
   loadEvents();const poll=setInterval(loadEvents,300000);return()=>{alive=false;clearInterval(poll)};
  },[]);
- const safeIndex=((active%Math.max(events.length,1))+Math.max(events.length,1))%Math.max(events.length,1);
- const e=events[safeIndex]||eventCalendar[0],start=Date.parse(e.start),end=Date.parse(e.end),status=now<start?"قادم":now<end?"مباشر الآن":"انتهى";
+ const visibleEvents=events.filter(item=>Date.parse(item.end)>now);
+ const safeIndex=((active%Math.max(visibleEvents.length,1))+Math.max(visibleEvents.length,1))%Math.max(visibleEvents.length,1);
+ const e=visibleEvents[safeIndex]||eventCalendar.find(item=>Date.parse(item.end)>now)||eventCalendar[0],start=Date.parse(e.start),end=Date.parse(e.end),status=now<start?"قادم":"مباشر الآن";
  const remaining=now<start?start-now:end-now;
- const move=(direction:number)=>setActive(i=>(i+direction+events.length)%events.length);
+ const move=(direction:number)=>{if(visibleEvents.length>1)setActive(i=>(i+direction+visibleEvents.length)%visibleEvents.length)};
  const onTouchStart=(event:React.TouchEvent<HTMLElement>)=>setGesture({x:event.touches[0].clientX,y:event.touches[0].clientY});
  const onTouchEnd=(event:React.TouchEvent<HTMLElement>)=>{if(!gesture)return;const dx=event.changedTouches[0].clientX-gesture.x,dy=event.changedTouches[0].clientY-gesture.y;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.2)move(dx<0?1:-1);setGesture(null)};
  return <section className="hero" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onMouseDown={event=>setGesture({x:event.clientX,y:event.clientY})} onMouseUp={event=>{if(gesture){const dx=event.clientX-gesture.x;if(Math.abs(dx)>55)move(dx<0?1:-1);setGesture(null)}}} style={{position:"relative",overflow:"hidden",minHeight:190,padding:0,display:"flex",alignItems:"stretch",borderRadius:22,touchAction:"pan-y",userSelect:"none",cursor:"grab"}}>
@@ -59,7 +60,7 @@ function EventBanner(){
    <h1 style={{fontSize:25,margin:"2px 0"}}>{arabicEventTitle(e.title)}</h1>
    <p style={{margin:0,maxWidth:520,fontSize:13,color:"rgba(255,255,255,.82)"}}>{arabicEventDescription(e.title,e.description)}</p>
    <div style={{display:"flex",gap:14,flexWrap:"wrap",fontSize:11,color:"rgba(255,255,255,.82)"}}><span>البداية: {dateLabel(e.start)}</span><span>{status==="انتهى"?"النهاية: ":"ينتهي: "}{dateLabel(e.end)}</span>{status==="انتهى"?<span>المدة: {durationLabel(end-start)}</span>:<span>{now<start?"يبدأ بعد: ":"المتبقي: "}{countdown(remaining)}</span>}</div>
-   <div style={{fontSize:11,color:"rgba(255,255,255,.65)",marginTop:3}}>اسحب للتقليب · يتغير تلقائياً كل 6 ثوانٍ · {safeIndex+1}/{events.length}</div>
+   <div style={{fontSize:11,color:"rgba(255,255,255,.65)",marginTop:3}}>اسحب للتقليب · يتغير تلقائياً كل 6 ثوانٍ · {safeIndex+1}/{visibleEvents.length}</div>
   </div>
  </section>
 }
@@ -80,8 +81,10 @@ export default function Home(){
  <EventBanner/>
  <section className="stats"><div className="stat"><span><Activity size={14} style={{display:"inline",marginLeft:5}}/>تنبيهات اليوم</span><strong>{d?.totals?.today??"—"}</strong></div><div className="stat"><span><Archive size={14} style={{display:"inline",marginLeft:5}}/>إجمالي سجل الرصد</span><strong>{d?.totals?.total??"—"}</strong></div><div className="stat"><span><Gem size={14} style={{display:"inline",marginLeft:5}}/>الديفاينات المحفوظة</span><strong>{d?.divines?.length??"—"}</strong></div></section>
  <div className="section-head"><h2><Radio size={19} style={{display:"inline",color:"var(--gold)",marginLeft:8}}/>آخر التنبيهات</h2><button className="btn" onClick={load}><RefreshCw size={15} style={{display:"inline",marginLeft:6}}/>تحديث</button></div>
- <div className="filters">{["الكل","Divine","Eternal","Secret"].map(x=><button key={x} className={f===x?"active":""} onClick={()=>F(x)}>{x}</button>)}</div>
- <div className="alerts" style={{marginTop:14}}>{loading?<div className="empty">جارٍ تحميل التنبيهات...</div>:list.length===0?<div className="empty">لا توجد تنبيهات محفوظة حتى الآن.<br/><small>ستظهر تلقائياً بعد استقبال البيانات من البوت.</small></div>:list.map(a=><article className="alert" key={a.id}><div className="egg-icon">{a.image_url?<img src={a.image_url} alt="" style={{width:44,height:44,objectFit:"contain"}}/>:"🥚"}</div><div><h3>{a.alert_type==="event"?"📢 حدث جديد":a.rarity==="Divine"?"💎 ظهور بيضة Divine":a.rarity==="Eternal"?"✨ ظهور بيضة Eternal":a.rarity==="Secret"?"🔮 ظهور بيضة Secret":"🥚 ظهور "+a.rarity}</h3><div style={{marginBottom:7}}>{a.egg_name??a.pet_name??"اسم غير متوفر"}</div><div className="meta"><span>📍 {a.location??"المنطقة غير محددة"}</span><span>🕒 {fmt(a.spawn_at??a.created_at)}</span>{a.income&&<span>💰 {a.income}</span>}{a.speed&&<span>⚡ {a.speed}</span>}</div></div><span className="rarity">{a.rarity}</span></article>)}</div>
+ <div className="alerts" style={{marginTop:14,maxHeight:520,overflowY:"auto",overscrollBehavior:"contain",border:"1px solid var(--line, rgba(255,255,255,.12))",borderRadius:16,padding:12}}>
+  <div className="filters" style={{position:"sticky",top:-12,zIndex:2,margin:"-12px -12px 14px",padding:"12px",background:"var(--panel, #151722)",borderBottom:"1px solid var(--line, rgba(255,255,255,.12))"}}>{["الكل","Divine","Eternal","Secret"].map(x=><button key={x} className={f===x?"active":""} onClick={()=>F(x)}>{x}</button>)}</div>
+  {loading?<div className="empty">جارٍ تحميل التنبيهات...</div>:list.length===0?<div className="empty">لا توجد تنبيهات محفوظة حتى الآن.<br/><small>ستظهر تلقائياً بعد استقبال البيانات من البوت.</small></div>:list.map(a=><article className="alert" key={a.id}><div className="egg-icon">{a.image_url?<img src={a.image_url} alt="" style={{width:44,height:44,objectFit:"contain"}}/>:"🥚"}</div><div><h3>{a.alert_type==="event"?"📢 حدث جديد":a.rarity==="Divine"?"💎 ظهور بيضة Divine":a.rarity==="Eternal"?"✨ ظهور بيضة Eternal":a.rarity==="Secret"?"🔮 ظهور بيضة Secret":"🥚 ظهور "+a.rarity}</h3><div style={{marginBottom:7}}>{a.egg_name??a.pet_name??"اسم غير متوفر"}</div><div className="meta"><span>📍 {a.location??"المنطقة غير محددة"}</span><span>🕒 {fmt(a.spawn_at??a.created_at)}</span>{a.income&&<span>💰 {a.income}</span>}{a.speed&&<span>⚡ {a.speed}</span>}</div></div><span className="rarity">{a.rarity}</span></article>)}
+ </div>
  <section className="panel" style={{marginTop:24}}>
  <div className="section-head"><h2><History size={19} style={{display:"inline",marginLeft:8,color:"var(--gold)"}}/>السجلات المحفوظة</h2><span className="muted" style={{fontSize:12}}>تُحدّث تلقائياً كل 15 ثانية</span></div>
  <div className="filters" style={{marginTop:12}}><button className={archiveTab==="old"?"active":""} onClick={()=>{T("old");AP(0)}}>سجل الرصد السابق ({d?.alerts?.length??0})</button><button className={archiveTab==="divine"?"active":""} onClick={()=>{T("divine");AP(0)}}>سجل الديفاينات المحفوظة ({d?.divines?.length??0})</button></div>
