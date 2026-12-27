@@ -19,18 +19,36 @@ const dateLabel=(v:string)=>new Intl.DateTimeFormat("ar-SA",{dateStyle:"medium",
 function durationLabel(ms:number){const total=Math.max(0,Math.floor(ms/1000)),days=Math.floor(total/86400),hours=Math.floor(total%86400/3600),mins=Math.floor(total%3600/60);return days?days+" يوم "+hours+" ساعة":hours?hours+" ساعة "+mins+" دقيقة":mins+" دقيقة"}
 function countdown(ms:number){if(ms<=0)return "00:00:00";const t=Math.floor(ms/1000),d=Math.floor(t/86400),h=Math.floor(t%86400/3600),m=Math.floor(t%3600/60),sec=t%60;return (d?d+"ي ":"")+[h,m,sec].map(x=>String(x).padStart(2,"0")).join(":")}
 function EventBanner(){
- const [now,setNow]=useState(Date.now()),[active,setActive]=useState(0);
- useEffect(()=>{const clock=setInterval(()=>setNow(Date.now()),1000),rotate=setInterval(()=>setActive(i=>(i+1)%eventCalendar.length),8000);return()=>{clearInterval(clock);clearInterval(rotate)}},[]);
- const e=eventCalendar[active],start=Date.parse(e.start),end=Date.parse(e.end),status=now<start?"قادم":now<end?"مباشر الآن":"انتهى";
+ const [now,setNow]=useState(Date.now()),[active,setActive]=useState(0),[events,setEvents]=useState<CalendarEvent[]>(eventCalendar);
+ const touchStart=useState<{x:number;y:number}|null>(null);
+ const [gesture,setGesture]=touchStart;
+ useEffect(()=>{
+  const clock=setInterval(()=>setNow(Date.now()),1000);
+  const rotate=setInterval(()=>setActive(i=>(i+1)%Math.max(events.length,1)),6000);
+  return()=>{clearInterval(clock);clearInterval(rotate)};
+ },[events.length]);
+ useEffect(()=>{
+  let alive=true;
+  const loadEvents=async()=>{try{const r=await fetch("/api/events",{cache:"no-store"});if(!r.ok)return;const payload=await r.json();if(!alive||!Array.isArray(payload.events)||payload.events.length===0)return;
+   const liveEvents:CalendarEvent[]=payload.events.map((x:{id:string;title:string;description?:string;start:string;end:string;image?:string})=>({title:x.title,start:x.start,end:x.end,image:x.image||"",kind:Date.now()<Date.parse(x.start)?"upcoming":Date.now()<Date.parse(x.end)?"live":"past",description:x.description||"فعالية رسمية في Steal An Egg"}));
+   setEvents(liveEvents);
+  }catch{}};
+  loadEvents();const poll=setInterval(loadEvents,300000);return()=>{alive=false;clearInterval(poll)};
+ },[]);
+ const safeIndex=((active%Math.max(events.length,1))+Math.max(events.length,1))%Math.max(events.length,1);
+ const e=events[safeIndex]||eventCalendar[0],start=Date.parse(e.start),end=Date.parse(e.end),status=now<start?"قادم":now<end?"مباشر الآن":"انتهى";
  const remaining=now<start?start-now:end-now;
- return <section className="hero" style={{position:"relative",overflow:"hidden",minHeight:190,padding:0,display:"flex",alignItems:"stretch",borderRadius:22}}>
-  <div style={{position:"absolute",inset:0,backgroundImage:"linear-gradient(90deg,rgba(8,10,18,.98) 0%,rgba(8,10,18,.88) 45%,rgba(8,10,18,.22) 100%),url("+e.image+")",backgroundPosition:"center",backgroundSize:"cover",opacity:1}}/>
-  <div style={{position:"relative",zIndex:1,padding:"22px 24px",width:"100%",display:"flex",flexDirection:"column",justifyContent:"center",gap:7}}>
-   <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}><span className="eyebrow">STEAL AN EGG · EVENT TRACKER</span><span style={{fontSize:11,padding:"4px 9px",borderRadius:20,background:e.kind==="live"?"rgba(40,190,120,.2)":e.kind==="upcoming"?"rgba(80,150,255,.2)":"rgba(255,255,255,.13)",border:"1px solid rgba(255,255,255,.2)"}}>{status}</span></div>
+ const move=(direction:number)=>setActive(i=>(i+direction+events.length)%events.length);
+ const onTouchStart=(event:React.TouchEvent<HTMLElement>)=>setGesture({x:event.touches[0].clientX,y:event.touches[0].clientY});
+ const onTouchEnd=(event:React.TouchEvent<HTMLElement>)=>{if(!gesture)return;const dx=event.changedTouches[0].clientX-gesture.x,dy=event.changedTouches[0].clientY-gesture.y;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.2)move(dx<0?1:-1);setGesture(null)};
+ return <section className="hero" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onMouseDown={event=>setGesture({x:event.clientX,y:event.clientY})} onMouseUp={event=>{if(gesture){const dx=event.clientX-gesture.x;if(Math.abs(dx)>55)move(dx<0?1:-1);setGesture(null)}}} style={{position:"relative",overflow:"hidden",minHeight:190,padding:0,display:"flex",alignItems:"stretch",borderRadius:22,touchAction:"pan-y",userSelect:"none",cursor:"grab"}}>
+  <div style={{position:"absolute",inset:0,backgroundImage:"linear-gradient(90deg,rgba(8,10,18,.98) 0%,rgba(8,10,18,.88) 45%,rgba(8,10,18,.22) 100%)"+(e.image?",url("+e.image+")":""),backgroundPosition:"center",backgroundSize:"cover",opacity:1,transition:"background-image .35s ease"}}/>
+  <div style={{position:"relative",zIndex:1,padding:"22px 24px",width:"100%",display:"flex",flexDirection:"column",justifyContent:"center",gap:7,pointerEvents:"none"}}>
+   <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}><span className="eyebrow">STEAL AN EGG · EVENT TRACKER</span><span style={{fontSize:11,padding:"4px 9px",borderRadius:20,background:status==="مباشر الآن"?"rgba(40,190,120,.2)":status==="قادم"?"rgba(80,150,255,.2)":"rgba(255,255,255,.13)",border:"1px solid rgba(255,255,255,.2)"}}>{status}</span></div>
    <h1 style={{fontSize:25,margin:"2px 0"}}>{e.title}</h1>
    <p style={{margin:0,maxWidth:520,fontSize:13,color:"rgba(255,255,255,.82)"}}>{e.description}</p>
-   <div style={{display:"flex",gap:14,flexWrap:"wrap",fontSize:11,color:"rgba(255,255,255,.82)"}}><span>البداية: {dateLabel(e.start)}</span><span>{e.kind==="past"?"النهاية: ":"ينتهي: "}{dateLabel(e.end)}</span>{e.kind==="past"?<span>المدة: {durationLabel(end-start)}</span>:<span>{now<start?"يبدأ بعد: ":"المتبقي: "}{countdown(remaining)}</span>}</div>
-   <div style={{display:"flex",alignItems:"center",gap:6,marginTop:5}}>{eventCalendar.map((item,i)=><button key={item.title} aria-label={"عرض "+item.title} onClick={()=>setActive(i)} style={{width:i===active?23:7,height:7,border:0,borderRadius:10,background:i===active?"var(--gold,#e8bd63)":"rgba(255,255,255,.45)",padding:0,cursor:"pointer"}}/>)}</div>
+   <div style={{display:"flex",gap:14,flexWrap:"wrap",fontSize:11,color:"rgba(255,255,255,.82)"}}><span>البداية: {dateLabel(e.start)}</span><span>{status==="انتهى"?"النهاية: ":"ينتهي: "}{dateLabel(e.end)}</span>{status==="انتهى"?<span>المدة: {durationLabel(end-start)}</span>:<span>{now<start?"يبدأ بعد: ":"المتبقي: "}{countdown(remaining)}</span>}</div>
+   <div style={{fontSize:11,color:"rgba(255,255,255,.65)",marginTop:3}}>اسحب للتقليب · يتغير تلقائياً كل 6 ثوانٍ · {safeIndex+1}/{events.length}</div>
   </div>
  </section>
 }
