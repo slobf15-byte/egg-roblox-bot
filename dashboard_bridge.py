@@ -13,8 +13,8 @@ DASHBOARD_INGEST_DEFAULT = (
 )
 
 FIELD_LABELS = (
-    r"Egg|Pet Name|Animal Name|Hatched Pet|Hatched Animal|Pet|Animal|Name|"
-    r"Rarity|Tier|Location|Biome|Money|Value|Income|Speed|Recommended Speed|"
+    r"Egg Name|Egg|اسم البيضة|Pet Name|Animal Name|Hatched Pet|Hatched Animal|اسم الحيوان|Pet|Animal|Name|"
+    r"Rarity|Tier|Location|Biome|Region|Area|المنطقة|الموقع|Money|Value|Income|Speed|Recommended Speed|"
     r"Join Game|Spawn Time|Appearance Time|Spawned"
 )
 
@@ -46,9 +46,11 @@ def _send(raw_text, formatted_text, images, is_egg_alert, source_event_id):
         (value for value in ("Divine", "Eternal", "Secret", "Rare") if value.lower() in low),
         "Unknown",
     )
-    egg_name = _field(raw, r"Egg")
-    pet_name = _field(raw, r"Pet Name|Animal Name|Hatched Pet|Hatched Animal|Pet|Animal|Name")
-    location = _field(raw, r"Location|Biome")
+    egg_name = _field(raw, r"Egg Name|Egg|اسم البيضة") or _field(formatted_text, r"اسم البيضة")
+    pet_name = (_field(raw, r"Pet Name|Animal Name|Hatched Pet|Hatched Animal|اسم الحيوان|Pet|Animal|Name")
+                or _field(formatted_text, r"اسم الحيوان"))
+    location = (_field(raw, r"Location|Biome|Region|Area|المنطقة|الموقع")
+                or _field(formatted_text, r"المنطقة|الموقع"))
     income = _field(raw, r"Hatched Value|Pet Value|Egg Value|Value|Money|Income")
     speed = _field(raw, r"Recommended Speed|Speed")
     game_url = _field(raw, r"Join Game")
