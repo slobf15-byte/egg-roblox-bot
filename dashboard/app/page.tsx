@@ -1,10 +1,9 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
-import {Activity,Archive,Clock3,Gem,Radio,RefreshCw,History} from "lucide-react";
+import {Activity,Archive,Clock3,Gem,Radio,RefreshCw,History,MessageSquareText,BookOpen,ChevronLeft} from "lucide-react";
 type A={id:number;alert_type:string;rarity:string;egg_name:string|null;pet_name:string|null;location:string|null;income:string|null;speed:string|null;image_url:string|null;spawn_at:string|null;created_at:string;message_text?:string|null;raw_payload?:{source_text?:string;raw?:{row_text?:string}}|null};
 type Dv={id:number;egg_name?:string|null;pet_name:string;location:string|null;spawn_at:string|null;observed_at:string;image_url:string|null;rarity:string;source_name:string;raw_payload?:{source_text?:string;raw?:{row_text?:string}}|null};
 type D={alerts:A[];divines:Dv[];totals:{total:number;today:number};heartbeat:{status:string;last_seen_at:string|null}|null};
-type VisitorMessage={id:number;display_name:string;message_text:string;created_at:string};
 const fmt=(v:string|null)=>v?new Intl.DateTimeFormat("ar-SA",{dateStyle:"medium",timeStyle:"medium",timeZone:"Asia/Riyadh"}).format(new Date(v)):"غير مسجل";
 function fieldFromText(text:string|undefined|null, labels:string){
  if(!text)return null;
@@ -77,12 +76,10 @@ function EventBanner(){
 
 export default function Home(){
  const [d,S]=useState<D|null>(null),[f,F]=useState("الكل"),[loading,L]=useState(true),[archiveTab,T]=useState<"old"|"divine">("old"),[archivePage,AP]=useState(0);
- const [visitorMessages, setVisitorMessages]=useState<VisitorMessage[]>([]),[visitorName,setVisitorName]=useState(""),[visitorText,setVisitorText]=useState(""),[visitorBusy,setVisitorBusy]=useState(false),[visitorNotice,setVisitorNotice]=useState("");
- async function loadVisitorMessages(){try{const r=await fetch("/api/visitor-messages",{cache:"no-store"});if(r.ok){const data=await r.json();setVisitorMessages(Array.isArray(data.messages)?data.messages:[])}}catch{}}
- async function sendVisitorMessage(event:React.FormEvent<HTMLFormElement>){event.preventDefault();setVisitorBusy(true);setVisitorNotice("");try{const r=await fetch("/api/visitor-messages",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:visitorName,message:visitorText})});const data=await r.json();if(!r.ok){setVisitorNotice(data.error||"تعذر إرسال الرسالة.");return}setVisitorName("");setVisitorText("");setVisitorNotice("تم نشر رسالتك بنجاح.");await loadVisitorMessages()}catch{setVisitorNotice("تعذر الاتصال بالخادم، حاول مجدداً.")}finally{setVisitorBusy(false)}}
+ const [visitorName,setVisitorName]=useState(""),[visitorText,setVisitorText]=useState(""),[visitorBusy,setVisitorBusy]=useState(false),[visitorNotice,setVisitorNotice]=useState("");
+ async function sendVisitorMessage(event:React.FormEvent<HTMLFormElement>){event.preventDefault();setVisitorBusy(true);setVisitorNotice("");try{const r=await fetch("/api/visitor-messages",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:visitorName,message:visitorText})});const data=await r.json();if(!r.ok){setVisitorNotice(data.error||"تعذر إرسال الرسالة.");return}setVisitorName("");setVisitorText("");setVisitorNotice("تم نشر رسالتك بنجاح. يمكنك مشاهدة الرسالة في سجلات الزوار.")}catch{setVisitorNotice("تعذر الاتصال بالخادم، حاول مجدداً.")}finally{setVisitorBusy(false)}}
  async function load(){try{const r=await fetch("/api/alerts",{cache:"no-store"});if(r.ok)S(await r.json())}finally{L(false)}}
  useEffect(()=>{load();const t=setInterval(load,15000);return()=>clearInterval(t)},[]);
- useEffect(()=>{loadVisitorMessages();const t=setInterval(loadVisitorMessages,20000);return()=>clearInterval(t)},[]);
  const list=useMemo(()=>f==="الكل"?(d?.alerts??[]):(d?.alerts??[]).filter(x=>x.rarity.toLowerCase().includes(f.toLowerCase())),[d,f]);
  const last=d?.alerts?.[0];
  const archiveRows=archiveTab==="old"?(d?.alerts??[]):(d?.divines??[]);
@@ -95,12 +92,16 @@ export default function Home(){
  <section aria-label="حسابات مطورة الموقع" style={{marginTop:-18,marginBottom:22,padding:"16px 18px",border:"1px solid rgba(201,164,91,.34)",borderRadius:18,background:"linear-gradient(120deg,rgba(8,22,15,.98),rgba(18,54,37,.96))",display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,flexWrap:"wrap"}}><div><div style={{fontWeight:700,fontSize:16}}>مطور الموقع عبدالله الحربي</div><div className="muted" style={{fontSize:12,marginTop:4}}>حساباتي</div></div><nav aria-label="حسابات التواصل" style={{display:"flex",alignItems:"center",gap:9,flexWrap:"wrap"}}><a href="https://www.tiktok.com/@slob00" target="_blank" rel="noopener noreferrer" style={{display:"inline-flex",alignItems:"center",gap:7,padding:"9px 13px",border:"1px solid var(--line)",borderRadius:12,background:"rgba(255,255,255,.04)",fontSize:13}}><img className="social-icon" src="https://cdn.simpleicons.org/tiktok/ffffff" alt="" aria-hidden="true"/>TikTok</a><a href="https://t.me/s_lob" target="_blank" rel="noopener noreferrer" style={{display:"inline-flex",alignItems:"center",gap:7,padding:"9px 13px",border:"1px solid var(--line)",borderRadius:12,background:"rgba(255,255,255,.04)",fontSize:13}}><img className="social-icon" src="https://cdn.simpleicons.org/telegram/26A5E4" alt="" aria-hidden="true"/>Telegram</a><a href="https://discord.gg/fPkfHqha" target="_blank" rel="noopener noreferrer" style={{display:"inline-flex",alignItems:"center",gap:7,padding:"9px 13px",border:"1px solid var(--line)",borderRadius:12,background:"rgba(255,255,255,.04)",fontSize:13}}><img className="social-icon" src="https://cdn.simpleicons.org/discord/5865F2" alt="" aria-hidden="true"/>Discord</a></nav></section>
  <EventBanner/>
  <section className="stats"><div className="stat"><span><Activity size={14} style={{display:"inline",marginLeft:5}}/>تنبيهات اليوم</span><strong>{d?.totals?.today??"—"}</strong></div><div className="stat"><span><Archive size={14} style={{display:"inline",marginLeft:5}}/>إجمالي سجل الرصد</span><strong>{d?.totals?.total??"—"}</strong></div><div className="stat"><span><Gem size={14} style={{display:"inline",marginLeft:5}}/>الديفاينات المحفوظة</span><strong>{d?.divines?.length??"—"}</strong></div></section>
+ <nav className="quick-links" aria-label="الأقسام المحفوظة">
+  <a className="quick-link" href="#saved-records"><span className="quick-link-icon"><BookOpen size={22}/></span><span className="quick-link-copy"><b>السجلات المحفوظة</b><small>أرشيف الرصد والديفاينات</small></span><ChevronLeft size={18}/></a>
+  <a className="quick-link" href="/visitor-logs"><span className="quick-link-icon"><MessageSquareText size={22}/></span><span className="quick-link-copy"><b>سجلات الزوار</b><small>رسائل مجتمع اللاعبين</small></span><ChevronLeft size={18}/></a>
+ </nav>
  <div className="section-head"><h2><Radio size={19} style={{display:"inline",color:"var(--gold)",marginLeft:8}}/>آخر التنبيهات</h2><button className="btn" onClick={load}><RefreshCw size={15} style={{display:"inline",marginLeft:6}}/>تحديث</button></div>
  <div className="alerts alert-feed" style={{marginTop:14,maxHeight:520,overflowY:"auto",overflowX:"hidden",overscrollBehavior:"contain",touchAction:"pan-y",border:"1px solid var(--line, rgba(255,255,255,.12))",borderRadius:16,padding:12}}>
   <div className="filters rarity-filters" style={{position:"sticky",top:-12,zIndex:2,margin:"-12px -12px 14px",padding:"12px",background:"var(--panel, #151722)",borderBottom:"1px solid var(--line, rgba(255,255,255,.12))"}}>{["الكل","Divine","Eternal","Secret"].map(x=><button key={x} className={f===x?"active":""} onClick={()=>F(x)}>{x}</button>)}</div>
   {loading?<div className="empty">جارٍ تحميل التنبيهات...</div>:list.length===0?<div className="empty">لا توجد تنبيهات محفوظة حتى الآن.<br/><small>ستظهر تلقائياً بعد استقبال البيانات من البوت.</small></div>:list.map(a=><article className="alert" key={a.id}><div className="egg-icon">{a.image_url?<img src={a.image_url} alt="" style={{width:44,height:44,objectFit:"contain"}}/>:"🥚"}</div><div><h3>{a.alert_type==="event"?"📢 حدث جديد":a.rarity==="Divine"?"💎 ظهور بيضة Divine":a.rarity==="Eternal"?"✨ ظهور بيضة Eternal":a.rarity==="Secret"?"🔮 ظهور بيضة Secret":"🥚 ظهور "+a.rarity}</h3><div style={{marginBottom:7}}>{alertPetName(a)}</div><div className="meta"><span>📍 {alertLocation(a)}</span><span>🕒 {fmt(a.spawn_at??a.created_at)}</span>{a.income&&<span>💰 {a.income}</span>}{a.speed&&<span>⚡ {a.speed}</span>}</div></div><span className="rarity">{a.rarity}</span></article>)}
  </div>
- <section className="panel" style={{marginTop:24}}>
+ <section className="panel" id="saved-records" style={{marginTop:24}}>
  <div className="section-head"><h2><History size={19} style={{display:"inline",marginLeft:8,color:"var(--gold)"}}/>السجلات المحفوظة</h2><span className="muted" style={{fontSize:12}}>تُحدّث تلقائياً كل 15 ثانية</span></div>
  <div className="filters" style={{marginTop:12}}><button className={archiveTab==="old"?"active":""} onClick={()=>{T("old");AP(0)}}>سجل الرصد السابق ({d?.alerts?.length??0})</button><button className={archiveTab==="divine"?"active":""} onClick={()=>{T("divine");AP(0)}}>سجل الديفاينات المحفوظة ({d?.divines?.length??0})</button></div>
  <div className="archive-window" style={{marginTop:14,border:"1px solid var(--line, rgba(255,255,255,.12))",borderRadius:16,overflow:"hidden",background:"rgba(0,0,0,.12)"}}>
@@ -127,7 +128,7 @@ export default function Home(){
    {visitorNotice&&<p role="status" className="visitor-notice">{visitorNotice}</p>}
   </form>
   <p className="muted" style={{fontSize:11,marginBottom:14}}>يُمنع الإساءة والمحتوى السياسي والروابط والإعلانات. لا تشارك معلوماتك الشخصية. للإدارة حق حذف الرسائل المخالفة.</p>
-  <div className="visitor-messages" aria-live="polite">{visitorMessages.length===0?<div className="empty">كن أول من يترك رسالة في المجلس ✨</div>:visitorMessages.map(message=><article className="visitor-message" key={message.id}><div className="visitor-avatar" aria-hidden="true">✦</div><div className="visitor-message-body"><div className="visitor-message-head"><b>{message.display_name}</b><time>{fmt(message.created_at)}</time></div><p>{message.message_text}</p></div></article>)}</div>
+  <a className="visitor-logs-inline" href="/visitor-logs"><MessageSquareText size={17}/> مشاهدة سجلات الزوار <ChevronLeft size={16}/></a>
  </section>
  <footer className="foot">EGGSLOB · المصدر: عبدالله الحربي · جميع الأوقات بتوقيت السعودية</footer></main>
 }
