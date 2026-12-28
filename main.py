@@ -840,6 +840,9 @@ def enrich_history_rarity(records):
                 record["pet_image"] = entry["pet_image"]
             if not record.get("egg_image") and entry.get("egg_image"):
                 record["egg_image"] = entry["egg_image"]
+            for field in ("income", "speed", "egg_size"):
+                if not record.get(field) and entry.get(field):
+                    record[field] = entry[field]
         else:
             pending[url] = clean_text(record.get("name"))
 
@@ -858,11 +861,17 @@ def enrich_history_rarity(records):
                     break
             pet_image = _extract_profile_image(soup, url, pet_name)
             egg_image = _extract_egg_image(soup, url, pet_name)
+            income_match = re.search(r"(?:reported\s+base\s+income|base\s+income|income)\s*[:：-]?\s*(\$[\d.,]+\s*[KMBT]?/s)", page_text, re.I)
+            speed_match = re.search(r"(?:need|requires?|requiring)\s+(\d+(?:[.,]\d+)?\s*[KMBT]?)\s*speed\s+to\s+(?:enter|access)", page_text, re.I) or re.search(r"(\d+(?:[.,]\d+)?\s*[KMBT]?)\s*speed\s+(?:is\s+)?required", page_text, re.I)
+            egg_size_match = re.search(r"(?:egg\s+size|size\s+of\s+egg)\s*[:：-]?\s*([\d.,]+\s*(?:cm|mm|studs?|%))", page_text, re.I)
             return url, {
                 "rarity": rarity,
                 "biome": biome,
                 "pet_image": pet_image,
                 "egg_image": egg_image,
+                "income": income_match.group(1) if income_match else None,
+                "speed": speed_match.group(1) if speed_match else None,
+                "egg_size": egg_size_match.group(1) if egg_size_match else None,
                 "checked_at": now,
             }
         except Exception as exc:
@@ -1134,6 +1143,9 @@ def check_rare_eggs():
                     "pet_name": pet_name_ar,
                     "egg_name": egg_name_ar,
                     "location": location_ar,
+                    "income": pet.get("income"),
+                    "speed": pet.get("speed"),
+                    "egg_size": pet.get("egg_size"),
                     "spawned": pet.get("spawned"),
                     "pet_image": pet.get("pet_image"),
                     "egg_image": pet.get("egg_image"),
