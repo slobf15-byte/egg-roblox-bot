@@ -22,7 +22,7 @@ export default function LivePage(){
  const currentAlerts=alerts;
  const alertText=(a:AlertItem)=>[a.egg_name,a.pet_name,a.location,a.message_text,typeof a.raw_payload==="string"?a.raw_payload:JSON.stringify(a.raw_payload??"")].join(" ").toLowerCase();
  const cosmicAlert=alerts.find(a=>/cosmic eclipse|nebuloth|kraken/.test(alertText(a)));
- const cosmicImage=cosmicAlert?.pet_image||cosmicAlert?.image_url||cosmicAlert?.egg_image||"https://files.bo3.gg/uploads/image/131511/image/webp-84bdd2cbd77206cb85353c03f972c42d.webp";
+ const cosmicImage=cosmicAlert?.pet_image||cosmicAlert?.image_url||cosmicAlert?.egg_image||"https://www.eldorado.gg/blog/wp-content/uploads/2026/11/Cosmic-Eclipse-event.webp";
  const eventImage=(event:GameEvent)=>{
   const key=event.title.toLowerCase();
   const match=alerts.find(a=>a.alert_type==="event"&&alertText(a).includes(key))||alerts.find(a=>a.alert_type==="event"&&/cosmic|eclipse|butterfly|bloom|slick rick|krampus|christmas/.test(alertText(a)));
