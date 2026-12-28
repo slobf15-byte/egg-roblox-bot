@@ -127,6 +127,9 @@ def _send_history_record(record):
         f"🥚 البيضة: {egg_name}\n"
         f"💎 الندرة: {rarity_ar}\n"
         f"📍 المنطقة: {location}\n"
+        f"⚡ السرعة المطلوبة للمنطقة: {record.get('speed') or 'غير متوفرة في المصدر'}\n"
+        f"💰 قيمة الحيوان بعد الفقس: {record.get('income') or 'غير متوفرة في المصدر'}\n"
+        f"🥚 حجم البيضة: {record.get('egg_size') or 'غير متوفر في المصدر'}\n"
         f"🕒 وقت الظهور في المصدر: {spawned}\n\n"
         "⚠️ قد يكون البلاغ من سيرفر آخر؛ تحقق من المنطقة داخل اللعبة."
     )
@@ -139,6 +142,9 @@ def _send_history_record(record):
         "egg_name": egg_name,
         "pet_name": pet_name,
         "location": location,
+        "income": record.get("income"),
+        "speed": record.get("speed"),
+        "egg_size": record.get("egg_size"),
         "image_url": record.get("pet_image"),
         "pet_image": record.get("pet_image"),
         "egg_image": record.get("egg_image"),
@@ -152,6 +158,9 @@ def _send_history_record(record):
             "source_text": spawned,
             "pet_image": record.get("pet_image"),
             "egg_image": record.get("egg_image"),
+            "income": record.get("income"),
+            "speed": record.get("speed"),
+            "egg_size": record.get("egg_size"),
             "images": [image for image in images if image],
             "raw": raw,
         },
