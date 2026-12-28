@@ -1,13 +1,13 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
 import Link from "next/link";
-import {Activity,ArrowRight,CalendarDays,Clock3,Mountain,RefreshCw,Radio,Sparkles,Butterfly,Egg,ExternalLink} from "lucide-react";
+import {Activity,ArrowRight,CalendarDays,Clock3,Mountain,RefreshCw,Radio,Sparkles,Flower2,Egg} from "lucide-react";
 
 type GameEvent={id:string;title:string;description?:string;start:string;end:string;image?:string};
 type AlertItem={id:number;alert_type:string;rarity:string;egg_name:string|null;pet_name:string|null;location:string|null;image_url:string|null;pet_image?:string|null;created_at:string;spawn_at:string|null};
 const fmt=(value:string)=>new Intl.DateTimeFormat("ar-SA",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Riyadh"}).format(new Date(value));
 const countdown=(ms:number)=>{if(ms<=0)return "00:00:00";const t=Math.floor(ms/1000),d=Math.floor(t/86400),h=Math.floor(t%86400/3600),m=Math.floor(t%3600/60),s=t%60;return (d?d+"ي ":"")+[h,m,s].map(x=>String(x).padStart(2,"0")).join(":")};
-function nextSlot(now:number,minutes:number[]){const d=new Date(now);d.setSeconds(0,0);for(let add=0;add<=120;add++){const candidate=new Date(d.getTime()+add*60000);if(minutes.includes(candidate.getMinutes()))return candidate.getTime()}return d.getTime()+3600000}
+function nextSlot(now:number,minutes:number[]){const d=new Date(now);d.setSeconds(0,0);d.setMinutes(d.getMinutes()+1);for(let add=0;add<=120;add++){const candidate=new Date(d.getTime()+add*60000);if(minutes.includes(candidate.getMinutes()))return candidate.getTime()}return d.getTime()+3600000}
 function TimerCard({title,subtitle,icon,minutes,accent}:{title:string;subtitle:string;icon:React.ReactNode;minutes:number[];accent:string}){
  const [now,setNow]=useState(Date.now());useEffect(()=>{const id=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(id)},[]);
  const target=nextSlot(now,minutes);
@@ -27,7 +27,7 @@ export default function LivePage(){
   <section className="live-timers">
    <TimerCard title="مناجم الكريسماس" subtitle="تتكرر نافذة الحدث عند بداية ونصف كل ساعة." icon={<Mountain size={25}/>} minutes={[0,30]} accent="#e6a94e"/>
    <TimerCard title="الكسوف الكوني · Cosmic Eclipse" subtitle="الموعد الدوري المتوقع في :25 و:55 من كل ساعة." icon={<Sparkles size={25}/>} minutes={[25,55]} accent="#9b8cff"/>
-   <article className="live-timer-card live-unconfirmed" style={{["--timer-accent" as string]:"#31d4c2"}}><div className="live-timer-icon"><Butterfly size={25}/></div><div className="live-timer-content"><span className="live-kicker">بانتظار تأكيد مباشر</span><h3>ازدهار الفراشات · Butterfly Bloom</h3><p>لا يتوفر حالياً موعد موثوق أو تأكيد حي يمكن بناء عدّاد دقيق عليه.</p><div className="live-status-pill">لم يتم تأكيد الموعد</div><small>سيظهر التوقيت هنا عند توفر مصدر موثوق.</small></div></article>
+   <article className="live-timer-card live-unconfirmed" style={{["--timer-accent" as string]:"#31d4c2"}}><div className="live-timer-icon"><Flower2 size={25}/></div><div className="live-timer-content"><span className="live-kicker">بانتظار تأكيد مباشر</span><h3>ازدهار الفراشات · Butterfly Bloom</h3><p>لا يتوفر حالياً موعد موثوق أو تأكيد حي يمكن بناء عدّاد دقيق عليه.</p><div className="live-status-pill">لم يتم تأكيد الموعد</div><small>سيظهر التوقيت هنا عند توفر مصدر موثوق.</small></div></article>
    <article className="live-timer-card live-unconfirmed" style={{["--timer-accent" as string]:"#31d4c2"}}><div className="live-timer-icon"><Egg size={25}/></div><div className="live-timer-content"><span className="live-kicker">بانتظار تأكيد مباشر</span><h3>Slick Rick</h3><p>لا توجد حالياً بيانات كافية لتحديد موعد الظهور القادم بدقة.</p><div className="live-status-pill">لم يتم تأكيد الموعد</div><small>لن نعرض عدّاداً تخمينياً لهذا الحدث.</small></div></article>
   </section>
   <div className="live-section-title"><div><span className="live-kicker">OFFICIAL GAME EVENTS</span><h2><CalendarDays/> الفعاليات الرسمية</h2><p>تُجلب الفعاليات المتاحة من واجهة أحداث Roblox العامة.</p></div><span className="live-source-tag">تحديث تلقائي كل دقيقة</span></div>
