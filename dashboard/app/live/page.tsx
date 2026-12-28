@@ -39,10 +39,18 @@ export default function LivePage(){
  const lastButterfly=alerts.find(a=>/butterfly bloom|butterflies|butterfly event/.test(alertText(a)));
  const lastSlickRick=alerts.find(a=>/slick\s?rick|black market dealer/.test(alertText(a)));
  const butterflyImage=lastButterfly?.image_url||lastButterfly?.pet_image||lastButterfly?.egg_image||"https://files.bo3.gg/uploads/image/131511/image/webp-84bdd2cbd77206cb85353c03f972c42d.webp";
- const slickRickImage=lastSlickRick?.pet_image||lastSlickRick?.image_url||lastSlickRick?.egg_image||"https://progameguides.com/wp-content/uploads/2026/11/Slick-Rick-Market-Van-Steal-An-Egg.jpg?resize=1200%2C675";
+ const slickRickImage=lastSlickRick?.pet_image||lastSlickRick?.image_url||lastSlickRick?.egg_image||"https://techwiser.com/wp-content/uploads/2026/11/Steal-An-Egg-Slick-Rick-NPC-1024x576.webp";
 
  const cosmicImage="https://www.eldorado.gg/blog/wp-content/uploads/2026/11/Cosmic-Eclipse-event.webp";
- const eventImage=(event:GameEvent)=>event.image||alerts.find(a=>a.alert_type==="event"&&alertText(a).includes(event.title.toLowerCase()))?.image_url||"";
+ const officialEventImages:Record<string,string>={
+  "krampus final showdown":"https://tr.rbxcdn.com/180DAY-aab2509e1ef1ca96b8e148ff4960256e/576/324/Image/Png/NoFilter",
+  "new biome is coming!":"https://tr.rbxcdn.com/180DAY-4ceb7c4d8c988e92ba82dcc5362f3fb8/256/144/Image/Png/NoFilter",
+  "christmas admin abuse #3":"https://tr.rbxcdn.com/180DAY-927e59e5932888f6b19be8aaebab3fa8/256/144/Image/Png/NoFilter",
+  "krampus is coming":"https://tr.rbxcdn.com/180DAY-698639d8217d0f02d28896f339766cda/256/144/Image/Png/NoFilter",
+  "wrath of krampus":"https://tr.rbxcdn.com/180DAY-05c86dbecad53298b3b57adb958454f2/256/144/Image/Png/NoFilter",
+  "a strange chill":"https://tr.rbxcdn.com/180DAY-ebdc7bef339b845ae2054d3ccd32839f/256/144/Image/Png/NoFilter"
+ };
+ const eventImage=(event:GameEvent)=>event.image||officialEventImages[event.title.trim().toLowerCase()]||alerts.find(a=>a.alert_type==="event"&&alertText(a).includes(event.title.toLowerCase()))?.image_url||"";
  const eventArabicNames:Record<string,string>={"santa's sleigh has arrived!":"وصول مزلجة سانتا","gift rush":"اندفاع الهدايا","golden gift":"الهدية الذهبية","new biome is coming!":"عالم جديد قادم","krampus final showdown":"المواجهة الأخيرة مع كرامبوس","christmas admin abuse #3":"فعالية الإدارة الخاصة بعيد الميلاد","krampus is coming":"كرامبوس قادم","wrath of krampus":"غضب كرامبوس","a strange chill":"برودة غامضة"};
  const eventArabicDescriptions:Record<string,string>={"santa's sleigh has arrived!":"حلّق مع مزلجة سانتا واجمع الهدايا المتساقطة في عالم الكريسماس.","gift rush":"حدث تزيد فيه سرعة سقوط الهدايا ومكافآتها.","golden gift":"ابحث عن الهدية الذهبية قبل بقية اللاعبين.","new biome is coming!":"استعد لاستكشاف منطقة جديدة داخل اللعبة.","krampus final showdown":"المواجهة الأخيرة لإنقاذ أجواء الكريسماس."};
  const arabicTitle=(title:string)=>eventArabicNames[title.trim().toLowerCase()]||"فعالية جديدة";
