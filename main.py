@@ -831,7 +831,7 @@ def enrich_history_rarity(records):
         if not url:
             continue
         entry = cache.get(url)
-        if isinstance(entry, dict) and now - float(entry.get("checked_at", 0)) < PET_RARITY_CACHE_TTL:
+        if isinstance(entry, dict) and entry.get("version") == 2 and now - float(entry.get("checked_at", 0)) < PET_RARITY_CACHE_TTL:
             if needs_rarity and entry.get("rarity"):
                 record["rarity"] = entry["rarity"]
             if needs_biome and entry.get("biome"):
@@ -872,6 +872,7 @@ def enrich_history_rarity(records):
                 "income": income_match.group(1) if income_match else None,
                 "speed": speed_match.group(1) if speed_match else None,
                 "egg_size": egg_size_match.group(1) if egg_size_match else None,
+                "version": 2,
                 "checked_at": now,
             }
         except Exception as exc:
