@@ -20,10 +20,15 @@ const PET_EGG_OVERRIDES:Record<string,string>={
  "glyptodon":"Extinction Egg","sabertooth":"Extinction Egg","mecha scrambler":"Mecha Egg"
 };
 function eggArtworkCandidates(a:A){
+ // Use the original English source name for artwork lookup; pet_name may already be translated to Arabic.
+ const source=a.raw_payload?.source_text||"";
+ const sourcePet=fieldFromText(source,"(?:🐾\\s*)?(?:Animal Name|Pet Name|Hatched Pet|Hatched Animal|Pet|Animal|Name)");
+ const petRaw=(sourcePet||a.pet_name||"").trim().replace(/\\s+egg$/i,"").trim();
+ const pet=/[A-Za-z]/.test(petRaw)?petRaw:"";
  const explicit=(a.egg_name||"").trim();
- const pet=alertPetName(a).trim().replace(/\\s+egg$/i,"").trim();
+ const englishEgg=explicit&&/[A-Za-z]/.test(explicit)&&/egg/i.test(explicit)?explicit:null;
  const override=PET_EGG_OVERRIDES[pet.toLowerCase()];
- const names=[explicit&&/egg/i.test(explicit)?explicit:null,override,pet?pet+" Egg":null];
+ const names=[englishEgg,override,pet?pet+" Egg":null];
  const urls=names.filter((name):name is string=>!!name).map(name=>"/api/egg-artwork?name="+encodeURIComponent(name));
  if(a.egg_image)urls.push(a.egg_image);
  return [...new Set(urls)];
