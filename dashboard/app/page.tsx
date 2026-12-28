@@ -12,7 +12,13 @@ function fieldFromText(text:string|undefined|null, labels:string){
 }
 function alertPetName(a:A){return a.pet_name||fieldFromText(a.message_text,"(?:🐾\\s*)?(?:اسم الحيوان|Animal Name|Pet Name|Hatched Pet|Hatched Animal|Pet|Animal|Name)")||fieldFromText(a.raw_payload?.source_text,"(?:Animal Name|Pet Name|Hatched Pet|Hatched Animal|Pet|Animal|Name)")||"اسم الحيوان غير متوفر";}
 function alertRarityLabel(value:string){return ({Divine:"ديفاين",Eternal:"إترنال",Secret:"سيكريت",Rare:"نادرة"} as Record<string,string>)[value]||value;}
-function alertRegionSpeed(a:A){\n const known=a.speed||null;if(known)return known;\n const biome=(a.location||"").toLowerCase();\n const speeds:[string,string][]=[["forest","0"],["lake","900"],["desert","10K"],["jungle","40K"],["snow","170K"],["volcano","700K"],["abyss ocean","2.5M"],["prehistoric","18M"],["stormlands","150M"],["cosmic","700M"],["cherry blossom","2.5B"],["titan temple","7B"],["angels & demons","20B"],["enchanted forest","50B"],["alien planet","150B"],["tundra","300B"]];\n const found=speeds.find(([name])=>biome.includes(name));return found?found[1]:"غير متوفرة";\n}\nfunction alertLocation(a:A){return a.location||fieldFromText(a.message_text,"(?:📍\\s*)?(?:المنطقة|الموقع|Biome|Location|Region|Area)")||fieldFromText(a.raw_payload?.source_text||a.raw_payload?.raw?.row_text,"(?:Biome|Location|Region|Area)")||"المنطقة غير محددة";}
+function alertRegionSpeed(a:A){
+ const known=a.speed||null;if(known)return known;
+ const biome=(a.location||"").toLowerCase();
+ const speeds:[string,string][]=[["forest","0"],["lake","900"],["desert","10K"],["jungle","40K"],["snow","170K"],["volcano","700K"],["abyss ocean","2.5M"],["prehistoric","18M"],["stormlands","150M"],["cosmic","700M"],["cherry blossom","2.5B"],["titan temple","7B"],["angels & demons","20B"],["enchanted forest","50B"],["alien planet","150B"],["tundra","300B"]];
+ const found=speeds.find(([name])=>biome.includes(name));return found?found[1]:"غير متوفرة";
+}
+function alertLocation(a:A){return a.location||fieldFromText(a.message_text,"(?:📍\\s*)?(?:المنطقة|الموقع|Biome|Location|Region|Area)")||fieldFromText(a.raw_payload?.source_text||a.raw_payload?.raw?.row_text,"(?:Biome|Location|Region|Area)")||"المنطقة غير محددة";}
 function divinePetName(a:Dv){return a.pet_name||fieldFromText(a.raw_payload?.source_text||a.raw_payload?.raw?.row_text,"(?:Animal Name|Pet Name|Hatched Pet|Hatched Animal|Pet|Animal|Name)")||"اسم الحيوان غير متوفر";}
 function divineLocation(a:Dv){return a.location||fieldFromText(a.raw_payload?.source_text,"(?:Biome|Location|Region|Area)")||"المنطقة غير محددة";}
 
