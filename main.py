@@ -103,6 +103,12 @@ BIOME_AR = {
     "angels & demons": "الملائكة والشياطين",
     "enchanted forest": "الغابة المسحورة",
     "alien planet": "كوكب الفضائيين",
+    "alien biome": "منطقة الكائنات الفضائية",
+    "flooded alien planet": "الكوكب الفضائي المغمور",
+    "krampus castle": "قلعة كرامبوس",
+    "nutcracker kingdom": "مملكة كسارة البندق",
+    "candy cane forest": "غابة قصب الحلوى",
+    "christmas village": "قرية عيد الميلاد",
     "tundra": "التندرا",
     "alien lagoon": "البحيرة الفضائية",
 }
@@ -786,7 +792,7 @@ def enrich_history_rarity(records):
             page_text = BeautifulSoup(response.text, "html.parser").get_text(" ", strip=True)
             rarity = extract_rarity_from_text(page_text)
             biome = None
-            for candidate in BIOME_SPEEDS:
+            for candidate in BIOME_AR:
                 if re.search(r"(?<!\w)" + re.escape(candidate) + r"(?!\w)", page_text, re.I):
                     biome = candidate
                     break
@@ -909,10 +915,19 @@ def get_pet_details(pet, fetch_page=True):
 
 
 def record_id(record):
+    source = record.get("raw") if isinstance(record.get("raw"), dict) else {}
+    for key in ("id", "spawn_id", "record_id", "uuid"):
+        if source.get(key) not in (None, ""):
+            return str(source[key])
+    attrs = source.get("row_attributes") if isinstance(source.get("row_attributes"), dict) else {}
+    for key in ("data-id", "id", "data-spawn-id", "data-record-id"):
+        if attrs.get(key) not in (None, ""):
+            return str(attrs[key])
     raw = "|".join([
         clean_text(record.get("name")).lower(),
         clean_text(record.get("spawned")),
         clean_text(record.get("url")),
+        clean_text(source.get("row_text")).lower(),
     ])
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
