@@ -144,7 +144,7 @@ def _send_history_record(record):
         "location": location,
         "income": record.get("income"),
         "speed": record.get("speed"),
-        "egg_size": record.get("egg_size"),
+        "egg_size": record.get("egg_size") or "غير متوفر في المصدر",
         "image_url": record.get("pet_image"),
         "pet_image": record.get("pet_image"),
         "egg_image": record.get("egg_image"),
