@@ -759,6 +759,60 @@ PET_RARITY_CACHE_FILE = "pet_rarity_cache.json"
 PET_RARITY_CACHE_TTL = 24 * 60 * 60
 
 
+def _extract_profile_image(soup, page_url, preferred_name=""):
+    preferred = clean_text(preferred_name).lower()
+    images = []
+    for img in soup.find_all("img"):
+        src = (img.get("src") or img.get("data-src")
+               or img.get("data-lazy-src") or img.get("data-original"))
+        if not src:
+            continue
+        alt = clean_text(img.get("alt", "")).lower()
+        url = normalize_image_url(src, page_url)
+        if not url:
+            continue
+        score = 0
+        if preferred and preferred in alt:
+            score += 5
+        if any(word in alt for word in ("illustration", "pet", "egg", "animal")):
+            score += 2
+        if any(word in url.lower() for word in ("logo", "icon", "avatar", "flag", "sprite")):
+            score -= 5
+        images.append((score, url))
+    if images:
+        images.sort(key=lambda item: item[0], reverse=True)
+        if images[0][0] > 0:
+            return images[0][1]
+    for attrs in ({"property": "og:image"}, {"name": "twitter:image"}):
+        meta = soup.find("meta", attrs=attrs)
+        if meta and meta.get("content"):
+            return normalize_image_url(meta["content"], page_url)
+    return images[0][1] if images else None
+
+
+def _extract_egg_image(soup, pet_url, pet_name):
+    preferred = clean_text(pet_name).lower()
+    candidates = []
+    for link in soup.find_all("a", href=True):
+        label = clean_text(link.get_text(" ", strip=True)).lower()
+        if "egg" not in label:
+            continue
+        score = 2 + (4 if preferred and preferred in label else 0)
+        candidates.append((score, urljoin(pet_url, link["href"])))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    egg_url = candidates[0][1]
+    try:
+        response = session.get(egg_url, timeout=7)
+        response.raise_for_status()
+        egg_soup = BeautifulSoup(response.text, "html.parser")
+        return _extract_profile_image(egg_soup, egg_url, pet_name + " egg")
+    except Exception as exc:
+        log.debug("تعذر جلب صورة البيضة %s: %s", egg_url, exc)
+        return None
+
+
 def enrich_history_rarity(records):
     cache = load_json(PET_RARITY_CACHE_FILE, {})
     if not isinstance(cache, dict):
@@ -771,7 +825,8 @@ def enrich_history_rarity(records):
             continue
         needs_rarity = not rarity_key(record.get("rarity"))
         needs_biome = not clean_text(record.get("biome"))
-        if not needs_rarity and not needs_biome:
+        needs_images = not record.get("pet_image") or not record.get("egg_image")
+        if not needs_rarity and not needs_biome and not needs_images:
             continue
         url = clean_text(record.get("url"))
         if not url:
@@ -782,33 +837,46 @@ def enrich_history_rarity(records):
                 record["rarity"] = entry["rarity"]
             if needs_biome and entry.get("biome"):
                 record["biome"] = entry["biome"]
+            if not record.get("pet_image") and entry.get("pet_image"):
+                record["pet_image"] = entry["pet_image"]
+            if not record.get("egg_image") and entry.get("egg_image"):
+                record["egg_image"] = entry["egg_image"]
         else:
-            pending[url] = None
+            pending[url] = clean_text(record.get("name"))
 
-    def inspect_profile(url):
+    def inspect_profile(item):
+        url, pet_name = item
         try:
             response = session.get(url, timeout=8)
             response.raise_for_status()
-            page_text = BeautifulSoup(response.text, "html.parser").get_text(" ", strip=True)
+            soup = BeautifulSoup(response.text, "html.parser")
+            page_text = soup.get_text(" ", strip=True)
             rarity = extract_rarity_from_text(page_text)
             biome = None
-            for candidate in BIOME_AR:
+            for candidate in sorted(BIOME_AR, key=len, reverse=True):
                 if re.search(r"(?<!\w)" + re.escape(candidate) + r"(?!\w)", page_text, re.I):
                     biome = candidate
                     break
+            pet_image = _extract_profile_image(soup, url, pet_name)
+            egg_image = _extract_egg_image(soup, url, pet_name)
             return url, {
                 "rarity": rarity,
                 "biome": biome,
+                "pet_image": pet_image,
+                "egg_image": egg_image,
                 "checked_at": now,
             }
         except Exception as exc:
-            log.debug("تعذر قراءة تصنيف صفحة الحيوان %s: %s", url, exc)
-            return url, {"rarity": None, "biome": None, "checked_at": now}
+            log.debug("تعذر قراءة تفاصيل صفحة الحيوان %s: %s", url, exc)
+            return url, {
+                "rarity": None, "biome": None, "pet_image": None,
+                "egg_image": None, "checked_at": now,
+            }
 
     if pending:
         from concurrent.futures import ThreadPoolExecutor
         with ThreadPoolExecutor(max_workers=8) as pool:
-            for url, result in pool.map(inspect_profile, pending):
+            for url, result in pool.map(inspect_profile, pending.items()):
                 cache[url] = result
 
     for record in records or []:
@@ -819,12 +887,19 @@ def enrich_history_rarity(records):
             record["rarity"] = entry["rarity"]
         if not record.get("biome") and entry.get("biome"):
             record["biome"] = entry["biome"]
+        if not record.get("pet_image") and entry.get("pet_image"):
+            record["pet_image"] = entry["pet_image"]
+        if not record.get("egg_image") and entry.get("egg_image"):
+            record["egg_image"] = entry["egg_image"]
 
     if pending:
         save_json(PET_RARITY_CACHE_FILE, cache)
         divine_count = sum(1 for r in records if isinstance(r, dict)
                            and rarity_key(r.get("rarity")) == "divine")
-        log.info("تم إثراء تصنيف السجل من صفحات الحيوانات؛ Divine=%s", divine_count)
+        image_count = sum(1 for r in records if isinstance(r, dict)
+                          and r.get("pet_image") and r.get("egg_image"))
+        log.info("تم إثراء سجل StealEgg؛ Divine=%s records_with_both_images=%s",
+                 divine_count, image_count)
     return records
 
 
