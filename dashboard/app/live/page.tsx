@@ -8,6 +8,21 @@ type AlertItem={id:number;alert_type:string;rarity:string;egg_name:string|null;p
 const fmt=(value:string)=>new Intl.DateTimeFormat("ar-SA",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Riyadh"}).format(new Date(value));
 const countdown=(ms:number)=>{if(ms<=0)return "00:00:00";const t=Math.floor(ms/1000),d=Math.floor(t/86400),h=Math.floor(t%86400/3600),m=Math.floor(t%3600/60),s=t%60;return (d?d+"ي ":"")+[h,m,s].map(x=>String(x).padStart(2,"0")).join(":")};
 function nextSlot(now:number,minutes:number[]){const d=new Date(now);d.setSeconds(0,0);d.setMinutes(d.getMinutes()+1);for(let add=0;add<=120;add++){const candidate=new Date(d.getTime()+add*60000);if(minutes.includes(candidate.getMinutes()))return candidate.getTime()}return d.getTime()+3600000}
+function LastSeenCard({title,subtitle,image,icon,record,accent,location}:{title:string;subtitle:string;image:string;icon:React.ReactNode;record:AlertItem|undefined;accent:string;location:string}){
+ const [now,setNow]=useState(Date.now());
+ useEffect(()=>{const id=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(id)},[]);
+ const stamp=record?.spawn_at||record?.created_at;
+ const elapsed=stamp?Date.parse(stamp):NaN;
+ const ago=Number.isFinite(elapsed)?countdown(now-elapsed):"—";
+ return <article className="live-timer-card live-last-seen-card" style={{["--timer-accent" as string]:accent}}>
+  <div className="live-last-seen-icon">{image?<img src={image} alt={title} onError={e=>{e.currentTarget.style.display="none"}}/>:icon}<span className="live-last-seen-clock" dir="ltr">{ago}</span></div>
+  <div className="live-timer-content"><span className="live-kicker">آخر ظهور مسجل</span><h3>{title}</h3><p>{subtitle}</p>
+   <div className="live-status-pill">{stamp?fmt(stamp):"لا يوجد سجل ظهور محفوظ حتى الآن"}</div>
+   <small>الموقع: {record?.location||location}</small>
+   <small>{record?"المؤقت يحسب الوقت المنقضي منذ آخر تنبيه محفوظ.":"سيبدأ المؤقت تلقائياً عند وصول أول تنبيه مطابق."}</small>
+  </div>
+ </article>
+}
 function TimerCard({title,subtitle,icon,minutes,accent,image}:{title:string;subtitle:string;icon:React.ReactNode;minutes:number[];accent:string;image:string}){
  const [now,setNow]=useState(Date.now());useEffect(()=>{const id=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(id)},[]);
  const target=nextSlot(now,minutes);
@@ -16,13 +31,18 @@ function TimerCard({title,subtitle,icon,minutes,accent,image}:{title:string;subt
 export default function LivePage(){
  const [now,setNow]=useState(Date.now()),[events,setEvents]=useState<GameEvent[]>([]),[alerts,setAlerts]=useState<AlertItem[]>([]),[updated,setUpdated]=useState<string|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState("");
  useEffect(()=>{const id=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(id)},[]);
- async function refresh(){try{setError("");const [eventRes,alertRes]=await Promise.all([fetch("/api/events",{cache:"no-store"}),fetch("/api/alerts",{cache:"no-store"})]);if(eventRes.ok){const data=await eventRes.json();setEvents(Array.isArray(data.events)?data.events:[])}if(alertRes.ok){const data=await alertRes.json();setAlerts(Array.isArray(data.alerts)?data.alerts.slice(0,12):[])}setUpdated(new Date().toISOString())}catch{setError("تعذر تحديث البيانات الآن. حاول مرة أخرى.")}finally{setLoading(false)}}
+ async function refresh(){try{setError("");const [eventRes,alertRes]=await Promise.all([fetch("/api/events",{cache:"no-store"}),fetch("/api/alerts",{cache:"no-store"})]);if(eventRes.ok){const data=await eventRes.json();setEvents(Array.isArray(data.events)?data.events:[])}if(alertRes.ok){const data=await alertRes.json();setAlerts(Array.isArray(data.alerts)?data.alerts:[])}setUpdated(new Date().toISOString())}catch{setError("تعذر تحديث البيانات الآن. حاول مرة أخرى.")}finally{setLoading(false)}}
  useEffect(()=>{refresh();const id=setInterval(refresh,60000);return()=>clearInterval(id)},[]);
  const currentEvents=useMemo(()=>events.filter(e=>Date.parse(e.end)>now).sort((a,b)=>Date.parse(a.start)-Date.parse(b.start)),[events,now]);
- const currentAlerts=alerts;
+ const currentAlerts=alerts.slice(0,12);
  const alertText=(a:AlertItem)=>[a.egg_name,a.pet_name,a.location,a.message_text,typeof a.raw_payload==="string"?a.raw_payload:JSON.stringify(a.raw_payload??"")].join(" ").toLowerCase();
+ const lastButterfly=alerts.find(a=>/butterfly bloom|butterflies|butterfly event/.test(alertText(a)));
+ const lastSlickRick=alerts.find(a=>/slick\\s?rick|black market dealer/.test(alertText(a)));
+ const butterflyImage=lastButterfly?.image_url||lastButterfly?.pet_image||lastButterfly?.egg_image||"https://files.bo3.gg/uploads/image/131511/image/webp-84bdd2cbd77206cb85353c03f972c42d.webp";
+ const slickRickImage=lastSlickRick?.pet_image||lastSlickRick?.image_url||lastSlickRick?.egg_image||"";
+
  const cosmicAlert=alerts.find(a=>/cosmic eclipse|nebuloth|kraken/.test(alertText(a)));
- const cosmicImage=cosmicAlert?.pet_image||cosmicAlert?.image_url||cosmicAlert?.egg_image||"https://www.eldorado.gg/blog/wp-content/uploads/2026/11/Cosmic-Eclipse-event.webp";
+ const cosmicImage=cosmicAlert?.image_url||cosmicAlert?.pet_image||cosmicAlert?.egg_image||"https://stealaegg.com/game-icon.png";
  const eventImage=(event:GameEvent)=>{
   const key=event.title.toLowerCase();
   const match=alerts.find(a=>a.alert_type==="event"&&alertText(a).includes(key))||alerts.find(a=>a.alert_type==="event"&&/cosmic|eclipse|butterfly|bloom|slick rick|krampus|christmas/.test(alertText(a)));
@@ -40,22 +60,15 @@ export default function LivePage(){
   <section className="live-timers">
    <TimerCard title="مناجم الكريسماس" subtitle="تتكرر نافذة الحدث عند بداية ونصف كل ساعة." icon={<Mountain size={25}/>} minutes={[0,30]} accent="#e6a94e" image="https://media.bloxodes.com/storage/v1/object/public/bloxodes-media/articles/steal-an-egg-christmas-world-guide/sources/flint-mine-old-cave-4ea056d8e651.webp"/>
    <TimerCard title="الكسوف الكوني · Cosmic Eclipse" subtitle="الموعد الدوري المتوقع في :25 و:55 من كل ساعة." icon={<Sparkles size={25}/>} minutes={[25,55]} accent="#9b8cff" image={cosmicImage}/>
-   <article className="live-timer-card live-unconfirmed live-butterfly-card" style={{["--timer-accent" as string]:"#31d4c2"}}><img className="live-timer-art" src="https://files.bo3.gg/uploads/image/131511/image/webp-84bdd2cbd77206cb85353c03f972c42d.webp" alt="فراشات حدث ازدهار الفراشات" onError={e=>{e.currentTarget.style.display="none"}}/><div className="live-timer-icon"><Flower2 size={25}/></div><div className="live-timer-content"><span className="live-kicker">بانتظار تأكيد مباشر</span><h3>ازدهار الفراشات · Butterfly Bloom</h3><p>يظهر عشوائياً في الغابة المسحورة، غالباً بفواصل تقارب ساعة إلى ثلاث ساعات. لا يوجد موعد ثابت مضمون.</p><div className="live-status-pill">ظهور عشوائي · راقب إعلان السيرفر</div><small>الموقع: خارج الشجرة المسحورة في Enchanted Forest. التقط الفراشات بالشبكة.</small><a className="live-guide-link" href="https://senzv2.com/stocks/sae/events-butterfly-bloom" target="_blank" rel="noreferrer">سجل آخر ظهور للفراشات ↗</a></div></article>
-   <article className="live-timer-card live-unconfirmed" style={{["--timer-accent" as string]:"#31d4c2"}}><div className="live-timer-icon"><Egg size={25}/></div><div className="live-timer-content"><span className="live-kicker">بانتظار تأكيد مباشر</span><h3>Slick Rick · التاجر الأسود</h3><p>ظهوره عشوائي ولا يوجد له موعد ثابت. راقب رسالة السيرفر؛ يبقى لفترة قصيرة تقارب 5 دقائق.</p><div className="live-status-pill">ظهور عشوائي · لا يوجد عدّاد ثابت</div><small>الموقع: Alien Lagoon في Alien Biome، قرب بركة الصيد والشاحنة السوداء.</small><a className="live-guide-link" href="https://stealaneggindex.com/spawn-times" target="_blank" rel="noreferrer">سجل ظهور Slick Rick ↗</a></div></article>
+   <LastSeenCard title="ازدهار الفراشات · Butterfly Bloom" subtitle="آخر ظهور مسجل في سجل تنبيهات الموقع. يظهر الحدث عشوائياً في Enchanted Forest قرب Enchanted Tree." image={butterflyImage} icon={<Flower2 size={25}/>} record={lastButterfly} accent="#31d4c2" location="Enchanted Tree · Enchanted Forest"/>
+   <LastSeenCard title="Slick Rick · التاجر الأسود" subtitle="آخر ظهور مسجل في سجل تنبيهات الموقع. ظهوره عشوائي ولا يوجد موعد ثابت." image={slickRickImage} icon={<Egg size={25}/>} record={lastSlickRick} accent="#d8b16a" location="Alien Biome · Alien Lagoon"/>
   </section>
   <div className="live-section-title"><div><span className="live-kicker">فعاليات اللعبة</span><h2><CalendarDays/> الفعاليات الرسمية</h2><p>أسماء الفعاليات وتفاصيلها باللغة العربية مع صور الحدث.</p></div><span className="live-source-tag">تحديث تلقائي كل دقيقة</span></div>
   {loading?<div className="empty">جارٍ تحميل الفعاليات...</div>:currentEvents.length===0?<div className="live-empty"><CalendarDays size={28}/><b>لا توجد فعاليات قادمة معلنة حالياً</b><span>سيتم تحديث القائمة تلقائياً عند توفر فعاليات رسمية.</span></div>:<section className="live-events-grid">{currentEvents.map(event=>{const started=Date.parse(event.start)<=now;return <article className="live-event-card" key={event.id}>{eventImage(event)?<img src={eventImage(event)} alt={"صورة "+arabicTitle(event.title)} onError={e=>{e.currentTarget.style.display="none";const fallback=e.currentTarget.nextElementSibling as HTMLElement|null;if(fallback)fallback.style.display="grid"}}/>:<></>}<div className="live-event-placeholder" style={{display:eventImage(event)?"none":"grid"}}><span>صورة الفعالية غير متاحة</span></div><div className="live-event-body"><span className={started?"live-event-badge active":"live-event-badge"}>{started?"مباشر الآن":"فعالية قادمة"}</span><h3>{arabicTitle(event.title)}</h3><p>{arabicDescription(event)}</p><div className="live-event-dates"><span>البداية: {fmt(event.start)}</span><span>النهاية: {fmt(event.end)}</span></div>{!started&&<b className="live-event-countdown">تبدأ بعد {countdown(Date.parse(event.start)-now)}</b>}</div></article>})}</section>}
   <div className="live-section-title"><div><span className="live-kicker">رصد البوت</span><h2><Activity/> آخر عمليات الرصد</h2><p>آخر التنبيهات التي وصلت إلى الموقع من البوت.</p></div><span className="live-source-tag">آخر تحديث: {updated?fmt(updated):"—"}</span></div>
   {error&&<div className="empty">{error}</div>}
-  <div className="live-section-title"><div><span className="live-kicker">سجلات الظهور الخارجية</span><h2><Activity/> مواقع متابعة الفراشات وSlick Rick</h2><p>مصادر مجتمعية تعرض آخر البلاغات وسجل الظهور؛ قد تتأخر البلاغات ولا تمثل ضماناً لظهور الحدث في خادمك.</p></div></div>
-  <section className="live-history-links">
-   <a href="https://senzv2.com/stocks/sae/events-butterfly-bloom" target="_blank" rel="noreferrer"><b>Butterfly Bloom · سجل الفراشات</b><span>آخر الظهورات والفواصل الزمنية المرصودة</span></a>
-   <a href="https://eggnexo.com/en/events/butterfly-bloom/" target="_blank" rel="noreferrer"><b>Butterfly Bloom · سجل إضافي</b><span>تاريخ الظهور والمعلومات والمكافآت</span></a>
-   <a href="https://stealaneggindex.com/spawn-times" target="_blank" rel="noreferrer"><b>Steal An Egg Index · سجل شامل</b><span>آخر ظهور Slick Rick والأحداث والبيض النادر</span></a>
-   <a href="https://bloxron.com/steal-an-egg/events" target="_blank" rel="noreferrer"><b>Bloxron · سجل الأحداث</b><span>مواقع Slick Rick وتفاصيل الأحداث</span></a>
-  </section>
   <section className="live-spawn-dialog"><button type="button" className="live-spawn-toggle" aria-expanded={spawnOpen} onClick={()=>setSpawnOpen(value=>!value)}><span><Activity size={19}/><b>عرض أحدث تنبيهات الرصد</b><small>{currentAlerts.length} تنبيه · اضغط للفتح أو الإغلاق</small></span><span className={"live-spawn-chevron"+(spawnOpen?" open":"")}>⌄</span></button>{spawnOpen&&<div className="live-spawn-list">{currentAlerts.length===0?<div className="live-empty"><b>لا توجد عمليات رصد حديثة</b><span>ستظهر هنا التنبيهات فور استقبالها من البوت.</span></div>:currentAlerts.map(item=><article className="live-spawn-row" key={item.id}><div className="live-spawn-icon"><Egg size={19}/></div><div className="live-spawn-main"><b>{item.pet_name||item.egg_name||"ظهور جديد"}</b><span>{item.location||"المنطقة غير محددة"} · {item.rarity}</span></div><time>{fmt(item.spawn_at||item.created_at)}</time></article>)}</div>}</section>
-  <aside className="live-disclaimer"><Activity size={18}/><p><b>ملاحظة حول دقة البيانات:</b> مؤقتات المناجم والكسوف مبنية على النمط الدوري المعروف وقد تتغير مواعيد اللعبة. سجل الرصد هنا يعرض ما استقبله بوت الموقع فقط، وليس بثاً مباشراً لكل خوادم Roblox. الفراشات وSlick Rick سيبقيان دون عدّاد حتى يتوفر تأكيد موثوق.</p></aside>
+  <aside className="live-disclaimer"><Activity size={18}/><p><b>ملاحظة حول دقة البيانات:</b> مؤقتات المناجم والكسوف مبنية على النمط الدوري المعروف وقد تتغير مواعيد اللعبة. سجل الرصد هنا يعرض ما استقبله بوت الموقع فقط، وليس بثاً مباشراً لكل خوادم Roblox. مؤقتا الفراشات وSlick Rick يعرضان الوقت المنقضي منذ آخر ظهور مسجل في تنبيهات الموقع، ولا يمثلان توقعاً لموعد الظهور القادم.</p></aside>
   <footer className="foot">EGGSLOB · الأحداث المباشرة · جميع الأوقات بتوقيت السعودية</footer>
  </main>
 }
