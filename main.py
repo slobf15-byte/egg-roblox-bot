@@ -879,7 +879,8 @@ def enrich_history_rarity(records):
             log.debug("تعذر قراءة تفاصيل صفحة الحيوان %s: %s", url, exc)
             return url, {
                 "rarity": None, "biome": None, "pet_image": None,
-                "egg_image": None, "checked_at": now,
+                "egg_image": None, "income": None, "speed": None,
+                "egg_size": None, "version": 2, "checked_at": now,
             }
 
     if pending:
