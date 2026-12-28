@@ -1,0 +1,16 @@
+name: Python syntax check
+on:
+  push:
+    branches: [feat/eggslob-dashboard]
+  pull_request:
+    branches: [feat/eggslob-dashboard]
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile bot modules
+        run: python -m compileall -q main.py dashboard_bridge.py divine_spawn_tracker.py divine_cycle_monitor.py divine_pattern_analyzer.py
