@@ -252,3 +252,24 @@ body:before{opacity:.14;background-image:linear-gradient(45deg,transparent 46%,r
 .live-spawn-toggle>span:first-child{display:grid;grid-template-columns:24px 1fr;align-items:center;column-gap:8px}.live-spawn-toggle svg{grid-row:span 2;color:var(--jade)}.live-spawn-toggle b{color:#ffe0a7;font-size:14px}.live-spawn-toggle small{grid-column:2;color:var(--muted);font-size:10px;margin-top:3px}.live-spawn-chevron{font-size:24px;color:var(--jade);transition:transform .2s}.live-spawn-chevron.open{transform:rotate(180deg)}.live-spawn-dialog .live-spawn-list{max-height:360px;overflow:auto;padding:0 12px 12px;overscroll-behavior:contain;touch-action:pan-y}
 @media(max-width:700px){.live-timers,.live-events-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.live-timer-card{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;padding:10px;min-height:190px}.live-timer-art{width:64px;height:64px;grid-row:span 2}.live-timer-icon{grid-column:1;grid-row:2}.live-timer-content{grid-column:2;grid-row:1 / span 2}.live-countdown{font-size:19px}.live-event-card>img,.live-event-placeholder{height:110px}.live-event-body{padding:11px}.live-event-body h3{font-size:13px}}
 @media(max-width:390px){.live-timer-card{grid-template-columns:1fr;min-height:0}.live-timer-art{width:100%;height:86px;grid-row:auto}.live-timer-icon{display:none}.live-timer-content{grid-column:1;grid-row:auto}.live-countdown{font-size:18px}}
+
+/* Saved archive and paired homepage feature links */
+.home-feature-links{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:12px;margin:14px 0 20px}
+.home-feature-links>a{margin:0!important;min-height:100%}
+.telegram-home-cta{display:flex!important;min-width:0;gap:10px!important;padding:12px!important;border:1px solid rgba(49,212,194,.42)!important;box-shadow:0 0 22px rgba(49,212,194,.12),0 10px 24px rgba(0,0,0,.24)!important}
+.telegram-home-cta>img{width:42px!important;height:42px!important;flex-basis:42px!important}
+.telegram-home-cta>div{min-width:0}
+.telegram-home-cta>div>div:nth-child(3){display:none}
+.telegram-home-cta>div>div:nth-child(4){font-size:10px!important;padding:5px 7px!important}
+.telegram-home-cta>svg{display:none}
+.saved-archive-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.saved-archive-item{display:flex;align-items:center;gap:11px;min-width:0;padding:12px;border:1px solid rgba(49,212,194,.2);border-radius:5px 14px 5px 14px;background:linear-gradient(110deg,#17263d,#111a2b)}
+.saved-archive-item>img,.saved-archive-placeholder{width:54px;height:54px;flex:0 0 54px;object-fit:contain;border-radius:11px;background:rgba(49,212,194,.08)}
+.saved-archive-placeholder{display:grid;place-items:center;color:var(--gold)}
+.saved-archive-item>div{display:grid;gap:4px;min-width:0}
+.saved-archive-item b{color:#ffe0a7;font-size:13px;overflow-wrap:anywhere}
+.saved-archive-item span,.saved-archive-item small{color:var(--muted);font-size:10px;line-height:1.6}
+@media(max-width:560px){.home-feature-links{gap:8px}.telegram-home-cta{padding:9px!important;gap:7px!important}.telegram-home-cta>img{width:34px!important;height:34px!important;flex-basis:34px!important}.telegram-home-cta>div>div:nth-child(2){font-size:12px!important}.telegram-home-cta>div>div:nth-child(4){font-size:9px!important}.live-home-cta{padding:10px;gap:8px}.saved-archive-grid{grid-template-columns:1fr}}
+/* Live schedule remains a compact two-column, two-row layout on phones */
+@media(max-width:700px){.live-timers{grid-template-columns:repeat(2,minmax(0,1fr))}.live-timer-card{grid-template-columns:54px minmax(0,1fr);gap:7px;padding:9px;min-height:174px}.live-timer-art{width:54px;height:54px;grid-row:span 2}.live-timer-icon{grid-column:1;grid-row:2}.live-timer-content{grid-column:2;grid-row:1 / span 2}.live-countdown{font-size:18px}.live-timer-content h3{font-size:12px}}
+@media(max-width:390px){.live-timer-card{grid-template-columns:46px minmax(0,1fr);padding:7px;gap:6px}.live-timer-art{width:46px;height:46px}.live-timer-icon{width:30px;height:30px;flex-basis:30px}.live-timer-content h3{font-size:11px}.live-countdown{font-size:16px}.live-timer-content p{font-size:9px}}
