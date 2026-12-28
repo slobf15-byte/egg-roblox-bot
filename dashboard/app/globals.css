@@ -186,3 +186,15 @@ body:before{opacity:.14;background-image:linear-gradient(45deg,transparent 46%,r
 .visitor-dialog-item p{margin:6px 0 0;line-height:1.8;font-size:13px;overflow-wrap:anywhere;white-space:pre-wrap}
 .visitor-dialog-foot{padding:10px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:11px}
 @media(max-width:700px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.visitor-dialog-backdrop{padding:10px}.visitor-dialog{max-height:82vh}.alert-pagination .btn{padding:8px 10px;font-size:12px}}
+
+/* Visitor messages rotate in-place inside the fourth stats tile */
+.visitor-stat{min-width:0;min-height:142px;display:flex;flex-direction:column;align-items:stretch;gap:10px;cursor:default;overflow:hidden}
+.visitor-stat-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%}
+.visitor-stat-heading>span{display:flex;align-items:center;font-size:12px;color:var(--muted)}
+.visitor-stat-heading>strong{font-size:21px;color:var(--gold-bright)}
+.visitor-stat-message{width:100%;min-width:0;animation:visitor-message-in .35s ease both}
+.visitor-stat-message>b{display:block;color:#ffe0a7;font-size:12px;margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.visitor-stat-message>p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;margin:0;color:#edf4f5;font-size:12px;line-height:1.65;min-height:39px}
+.visitor-stat-message>small{display:block;margin-top:5px;color:var(--jade);font-size:10px}
+@keyframes visitor-message-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:700px){.visitor-stat{min-height:145px}}
