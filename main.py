@@ -825,7 +825,8 @@ def enrich_history_rarity(records):
         needs_rarity = not rarity_key(record.get("rarity"))
         needs_biome = not clean_text(record.get("biome"))
         needs_images = not record.get("pet_image") or not record.get("egg_image")
-        if not needs_rarity and not needs_biome and not needs_images:
+        needs_stats = not record.get("income") or not record.get("speed")
+        if not needs_rarity and not needs_biome and not needs_images and not needs_stats:
             continue
         url = clean_text(record.get("url"))
         if not url:
