@@ -199,9 +199,8 @@ body:before{opacity:.14;background-image:linear-gradient(45deg,transparent 46%,r
 @keyframes visitor-message-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:700px){.visitor-stat{min-height:145px}}
 
-/* Visitor message tile sits below the guestbook; show both pet and egg art in alerts */
-.stats{grid-template-columns:repeat(3,minmax(0,1fr))}
-.visitor-stat-bottom{margin-top:18px;min-height:132px;cursor:default}
+/* Visitor message tile is restored to the stats row; show both pet and egg art in alerts */
+.stats{grid-template-columns:repeat(4,minmax(0,1fr))}
 .alert-media{display:flex;align-items:center;gap:7px;min-width:0}
 .alert-image-wrap{width:58px;min-width:0;display:grid;justify-items:center;gap:4px}
 .alert-image-wrap img{width:52px;height:52px;object-fit:contain;border-radius:12px;background:rgba(49,212,194,.07);border:1px solid rgba(49,212,194,.2)}
