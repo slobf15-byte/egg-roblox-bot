@@ -114,7 +114,7 @@ export default function Home(){
   
  </section>
   <a href="https://t.me/s_lobegg" target="_blank" rel="noopener noreferrer" aria-label="انضم إلى قناة الرصد والتنبيهات على تيليجرام" style={{display:"flex",alignItems:"center",gap:16,marginTop:20,padding:"18px 20px",border:"1px solid rgba(49,212,194,.48)",borderRadius:"7px 22px 7px 22px",background:"linear-gradient(110deg,#14243a,#17394b 65%,#123b43)",boxShadow:"0 14px 36px rgba(0,0,0,.3)",position:"relative",overflow:"hidden",transition:"transform .2s,border-color .2s"}} onMouseEnter={event=>{event.currentTarget.style.transform="translateY(-3px)";event.currentTarget.style.borderColor="var(--gold)"}} onMouseLeave={event=>{event.currentTarget.style.transform="none";event.currentTarget.style.borderColor="rgba(49,212,194,.48)"}}>
-  <img src="https://avatarsapi.com/telegram/s_lobegg?size=320" alt="صورة قناة الرصد والتنبيهات" onError={event=>{event.currentTarget.style.display="none"}} style={{width:76,height:76,flex:"0 0 76px",borderRadius:18,objectFit:"cover",border:"2px solid rgba(230,169,78,.7)",background:"#0c1728",boxShadow:"0 0 22px rgba(49,212,194,.18)"}}/>
+  <img src="https://cdn.simpleicons.org/telegram/26A5E4" alt="شعار تيليجرام" onError={event=>{event.currentTarget.style.display="none"}} style={{width:76,height:76,flex:"0 0 76px",borderRadius:18,objectFit:"contain",padding:12,border:"2px solid rgba(230,169,78,.7)",background:"#0c1728",boxShadow:"0 0 22px rgba(49,212,194,.18)"}}/>
   <div style={{flex:1,minWidth:0}}>
    <div style={{fontSize:11,color:"#8ceadd",fontWeight:700,marginBottom:5}}>TELEGRAM · EGGSLOB</div>
    <div style={{fontSize:19,fontWeight:800,color:"#ffe0a7",marginBottom:4}}>قناة الرصد والتنبيهات</div>
