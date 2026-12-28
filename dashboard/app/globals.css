@@ -273,3 +273,14 @@ body:before{opacity:.14;background-image:linear-gradient(45deg,transparent 46%,r
 /* Live schedule remains a compact two-column, two-row layout on phones */
 @media(max-width:700px){.live-timers{grid-template-columns:repeat(2,minmax(0,1fr))}.live-timer-card{grid-template-columns:54px minmax(0,1fr);gap:7px;padding:9px;min-height:174px}.live-timer-art{width:54px;height:54px;grid-row:span 2}.live-timer-icon{grid-column:1;grid-row:2}.live-timer-content{grid-column:2;grid-row:1 / span 2}.live-countdown{font-size:18px}.live-timer-content h3{font-size:12px}}
 @media(max-width:390px){.live-timer-card{grid-template-columns:46px minmax(0,1fr);padding:7px;gap:6px}.live-timer-art{width:46px;height:46px}.live-timer-icon{width:30px;height:30px;flex-basis:30px}.live-timer-content h3{font-size:11px}.live-countdown{font-size:16px}.live-timer-content p{font-size:9px}}
+
+/* Live event history sources */
+.live-guide-link{display:inline-flex;align-items:center;margin-top:9px;color:#9cf0e4;font-size:11px;text-decoration:underline;text-underline-offset:3px}
+.live-history-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 24px}
+.live-history-links a{display:grid;gap:5px;min-width:0;padding:14px 16px;border:1px solid rgba(49,212,194,.28);border-radius:5px 15px 5px 15px;background:linear-gradient(115deg,#17263d,#111a2b);transition:border-color .2s,transform .2s}
+.live-history-links a:hover{border-color:#31d4c2;transform:translateY(-2px)}
+.live-history-links b{color:#ffe0a7;font-size:13px}
+.live-history-links span{color:#a8b6c9;font-size:10px;line-height:1.7}
+.live-event-card{position:relative}
+.live-event-placeholder{min-height:110px}
+@media(max-width:700px){.live-history-links{grid-template-columns:1fr}.live-history-links a{padding:12px 14px}}
