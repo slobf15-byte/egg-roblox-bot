@@ -5,7 +5,7 @@ export async function GET() {
  try {
   await db.query("DELETE FROM divine_spawn_archive WHERE COALESCE(spawn_at, observed_at) < NOW() - INTERVAL '30 days'");
   const [a,t,h,d]=await Promise.all([
-   db.query(`SELECT id,alert_type,rarity,egg_name,pet_name,location,income,speed,game_url,image_url,
+   db.query(`SELECT id,alert_type,rarity,egg_name,pet_name,location,income,speed,\n    COALESCE(raw_payload->>'egg_size', raw_payload->>'size', raw_payload->'raw'->>'egg_size', raw_payload->'raw'->>'size') AS egg_size,\n    game_url,image_url,
     COALESCE(raw_payload->>'pet_image', raw_payload->'images'->>0,
      (SELECT pet_image FROM divine_spawn_archive WHERE divine_name=egg_alerts.pet_name ORDER BY observed_at DESC LIMIT 1), image_url) AS pet_image,
     COALESCE(raw_payload->>'egg_image', raw_payload->'images'->>1,
