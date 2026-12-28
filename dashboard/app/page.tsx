@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
-import {Activity,Archive,Clock3,Gem,Radio,RefreshCw,MessageSquareText,Users} from "lucide-react";
+import {Activity,Archive,Clock3,Gem,Radio,RefreshCw,MessageSquareText,Users,Send} from "lucide-react";
 type A={id:number;alert_type:string;rarity:string;egg_name:string|null;pet_name:string|null;location:string|null;income:string|null;speed:string|null;image_url:string|null;pet_image?:string|null;egg_image?:string|null;spawn_at:string|null;created_at:string;message_text?:string|null;raw_payload?:{source_text?:string;raw?:{row_text?:string}}|null};
 type Dv={id:number;egg_name?:string|null;pet_name:string;location:string|null;spawn_at:string|null;observed_at:string;image_url:string|null;rarity:string;source_name:string;raw_payload?:{source_text?:string;raw?:{row_text?:string}}|null};
 type D={alerts:A[];divines:Dv[];totals:{total:number;today:number};heartbeat:{status:string;last_seen_at:string|null}|null};
@@ -114,5 +114,15 @@ export default function Home(){
   
  </section>
  <section className="stat visitor-stat visitor-stat-bottom"><div className="visitor-stat-heading"><span><Users size={14} style={{display:"inline",marginLeft:5}}/>مجلس الزوار</span><strong>{visitorMessages.length}</strong></div><div className="visitor-stat-message" aria-live="polite" key={visitorMessages[visitorIndex]?.id??"empty"}>{visitorMessages.length>0?<><b>{visitorMessages[visitorIndex]?.display_name}</b><p>{visitorMessages[visitorIndex]?.message_text}</p><small>رسالة زائر · تتبدل كل 5.5 ثوانٍ</small></>:<><b>بانتظار زوار المجلس</b><p>ستظهر رسائل الزوار هنا تلقائياً.</p></>}</div></section>
+ <a href="https://t.me/s_lobegg" target="_blank" rel="noopener noreferrer" aria-label="انضم إلى قناة الرصد والتنبيهات على تيليجرام" style={{display:"flex",alignItems:"center",gap:16,marginTop:20,padding:"18px 20px",border:"1px solid rgba(49,212,194,.48)",borderRadius:"7px 22px 7px 22px",background:"linear-gradient(110deg,#14243a,#17394b 65%,#123b43)",boxShadow:"0 14px 36px rgba(0,0,0,.3)",position:"relative",overflow:"hidden",transition:"transform .2s,border-color .2s"}} onMouseEnter={event=>{event.currentTarget.style.transform="translateY(-3px)";event.currentTarget.style.borderColor="var(--gold)"}} onMouseLeave={event=>{event.currentTarget.style.transform="none";event.currentTarget.style.borderColor="rgba(49,212,194,.48)"}}>
+  <img src="https://avatarsapi.com/telegram/s_lobegg?size=320" alt="صورة قناة الرصد والتنبيهات" onError={event=>{event.currentTarget.style.display="none"}} style={{width:76,height:76,flex:"0 0 76px",borderRadius:18,objectFit:"cover",border:"2px solid rgba(230,169,78,.7)",background:"#0c1728",boxShadow:"0 0 22px rgba(49,212,194,.18)"}}/>
+  <div style={{flex:1,minWidth:0}}>
+   <div style={{fontSize:11,color:"#8ceadd",fontWeight:700,marginBottom:5}}>TELEGRAM · EGGSLOB</div>
+   <div style={{fontSize:19,fontWeight:800,color:"#ffe0a7",marginBottom:4}}>قناة الرصد والتنبيهات</div>
+   <div style={{fontSize:12,color:"#c4d5df",lineHeight:1.8}}>تابع ظهور الحيوانات والبيض النادرة أولاً بأول</div>
+   <div style={{display:"inline-flex",alignItems:"center",gap:7,marginTop:11,padding:"8px 13px",borderRadius:"10px 4px 10px 4px",background:"linear-gradient(135deg,#31d4c2,#169d9c)",color:"#071725",fontWeight:800,fontSize:12}}> <Send size={14}/> انضم إلى قناة تيليجرام </div>
+  </div>
+  <Send size={22} style={{color:"#8ceadd",flex:"0 0 auto",opacity:.9}}/>
+ </a>
  <footer className="foot">EGGSLOB · المصدر: عبدالله الحربي · جميع الأوقات بتوقيت السعودية</footer></main>
 }
