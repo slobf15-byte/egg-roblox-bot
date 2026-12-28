@@ -1162,6 +1162,28 @@ def check_rare_eggs():
             )
             log.info("تم إرسال تنبيه StealEgg إلى لوحة الموقع: %s | %s", pet_name_ar, rarity)
 
+            # أرسل تنبيه الظهور الجديد إلى Telegram أيضًا؛ Discord bridge يبقى معطلاً.
+            rarity_ar = RARITY_AR.get(rarity, "نادرة")
+            egg_alert_message = (
+                "🚨 ظهور بيضة نادرة جديدة!\\n\\n"
+                f"🥚 البيضة: {egg_name_ar}\\n"
+                f"🐾 الحيوان: {pet_name_ar}\\n"
+                f"💎 الندرة: {rarity_ar}\\n"
+                f"📍 المنطقة: {location_ar}\\n"
+                f"⚡ السرعة المطلوبة: {pet.get('speed') or find_biome_speed(pet.get('biome'))}\\n"
+                f"💰 قيمة الحيوان بعد الفقس: {pet.get('income') or 'غير متوفرة في المصدر'}\\n"
+                f"🥚 حجم البيضة: {pet.get('egg_size') or 'غير متوفر في المصدر'}\\n"
+                f"🕒 وقت الظهور: {pet.get('spawned', 'غير متوفر')}\\n\\n"
+                "⚠️ قد يكون البلاغ من سيرفر آخر؛ تحقق من المنطقة داخل اللعبة."
+            )
+            sent, failed = broadcast_two_photos(
+                egg_alert_message, pet.get("egg_image"), pet.get("pet_image")
+            )
+            log.info(
+                "TELEGRAM_EGG_ALERT pet=%s sent=%s failed=%s",
+                pet_name_ar, sent, len(failed)
+            )
+
         # تنبيه الأخطبوط المستقل يبقى كما هو.
         if is_octopus(pet.get("name", "")) and identifier not in octopus_seen:
             details = get_pet_details(pet, fetch_page=True)
