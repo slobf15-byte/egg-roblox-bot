@@ -23,7 +23,7 @@ function eggArtworkCandidates(a:A){
  // Preserve the existing animal image. Resolve only the matching egg artwork from StealEgg.com's catalog.
  const source=a.raw_payload?.source_text||"";
  const sourcePet=fieldFromText(source,"(?:🐾\\s*)?(?:Animal Name|Pet Name|Hatched Pet|Hatched Animal|Pet|Animal|Name)");
- const petRaw=(sourcePet||a.pet_name||"").trim().replace(/\\s+egg$/i,"").trim();
+ const petRaw=(sourcePet||a.pet_name||"").trim().replace(/\s+egg$/i,"").trim();
  const pet=/[A-Za-z]/.test(petRaw)?petRaw:"";
  const explicit=(a.egg_name||"").trim();
  const englishEgg=explicit&&/[A-Za-z]/.test(explicit)&&/egg/i.test(explicit)?explicit:null;
