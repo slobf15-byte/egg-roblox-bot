@@ -41,7 +41,6 @@ export default function LivePage(){
  const butterflyImage=lastButterfly?.image_url||lastButterfly?.pet_image||lastButterfly?.egg_image||"https://files.bo3.gg/uploads/image/131511/image/webp-84bdd2cbd77206cb85353c03f972c42d.webp";
  const slickRickImage=lastSlickRick?.pet_image||lastSlickRick?.image_url||lastSlickRick?.egg_image||"";
 
- const cosmicAlert=alerts.find(a=>/cosmic eclipse|nebuloth|kraken/.test(alertText(a)));
  const cosmicImage=cosmicAlert?.image_url||cosmicAlert?.pet_image||cosmicAlert?.egg_image||"https://stealaegg.com/game-icon.png";
  const eventImage=(event:GameEvent)=>{
   const key=event.title.toLowerCase();
