@@ -122,12 +122,12 @@ def _send_history_record(record):
     location = str(record.get("location") or "غير محددة").strip()
     spawned = str(record.get("spawned") or "وقت غير متوفر").strip()
     message = (
-        "🚨 تم رصد ظهور بيضة نادرة من المصدر المباشر!\\n\\n"
-        f"🐾 الحيوان: {pet_name}\\n"
-        f"🥚 البيضة: {egg_name}\\n"
-        f"💎 الندرة: {rarity_ar}\\n"
-        f"📍 المنطقة: {location}\\n"
-        f"🕒 وقت الظهور في المصدر: {spawned}\\n\\n"
+        "🚨 تم رصد ظهور بيضة نادرة من المصدر المباشر!\n\n"
+        f"🐾 الحيوان: {pet_name}\n"
+        f"🥚 البيضة: {egg_name}\n"
+        f"💎 الندرة: {rarity_ar}\n"
+        f"📍 المنطقة: {location}\n"
+        f"🕒 وقت الظهور في المصدر: {spawned}\n\n"
         "⚠️ قد يكون البلاغ من سيرفر آخر؛ تحقق من المنطقة داخل اللعبة."
     )
     images = [record.get("pet_image"), record.get("egg_image")]
