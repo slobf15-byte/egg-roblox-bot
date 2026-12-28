@@ -11,30 +11,6 @@ function fieldFromText(text:string|undefined|null, labels:string){
  return match?.[1]?.replace(/[*_‎‏]/g,"").trim()||null;
 }
 function alertPetName(a:A){return a.pet_name||fieldFromText(a.message_text,"(?:🐾\\s*)?(?:اسم الحيوان|Animal Name|Pet Name|Hatched Pet|Hatched Animal|Pet|Animal|Name)")||fieldFromText(a.raw_payload?.source_text,"(?:Animal Name|Pet Name|Hatched Pet|Hatched Animal|Pet|Animal|Name)")||a.egg_name||"اسم الحيوان غير متوفر";}
-const PET_EGG_OVERRIDES:Record<string,string>={
- "owl":"Burrowing Owl Egg",
- "toxic rat":"Biohazard Egg","radcoon":"Biohazard Egg","toucax":"Biohazard Egg","nuclear mantis":"Biohazard Egg","nuceodile":"Biohazard Egg","toxic crocodile":"Toxic Crocodile Egg","toxic hedgehog":"Toxic Hedgehog Egg",
- "wheel hamster":"Experimental Egg","stacked turtle":"Experimental Egg","three headed chicken":"Experimental Egg","eyeball crab":"Experimental Egg","dreadstinger":"Experimental Egg",
- "frogfly":"Unstable Egg","spiderpig":"Unstable Egg","sharkodile":"Unstable Egg","octophant":"Unstable Egg","rhinobear":"Unstable Egg",
- "skeletal sabertooth":"Skeletal Egg","skeletal gigantus":"Skeletal Egg","skeletal dunkleosteus":"Skeletal Egg","skeletal giant sloth":"Skeletal Egg","skeletal terrorbird":"Skeletal Egg","skeletal glyptodon":"Skeletal Egg","gigantus":"Skeletal Egg",
- "glyptodon":"Extinction Egg","sabertooth":"Extinction Egg","mecha scrambler":"Mecha Egg"
-};
-function eggArtworkCandidates(a:A){
- // Preserve the existing animal image. Resolve only the matching egg artwork from StealEgg.com's catalog.
- const source=a.raw_payload?.source_text||"";
- const sourcePet=fieldFromText(source,"(?:🐾\\s*)?(?:Animal Name|Pet Name|Hatched Pet|Hatched Animal|Pet|Animal|Name)");
- const petRaw=(sourcePet||a.pet_name||"").trim().replace(/\s+egg$/i,"").trim();
- const pet=/[A-Za-z]/.test(petRaw)?petRaw:"";
- const explicit=(a.egg_name||"").trim();
- const englishEgg=explicit&&/[A-Za-z]/.test(explicit)&&/egg/i.test(explicit)?explicit:null;
- const override=PET_EGG_OVERRIDES[pet.toLowerCase()];
- const names=[englishEgg,override,pet?pet+" Egg":null];
- const slug=(name:string)=>name.toLowerCase().trim().replace(/['’]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
- const urls=names.filter((name):name is string=>!!name).map(name=>"https://stealegg.com/assets/images/eggs/"+slug(name)+".webp");
- if(a.egg_image)urls.push(a.egg_image);
- return [...new Set(urls)];
-}
-function eggArtworkUrl(a:A){return eggArtworkCandidates(a)[0]||"";}
 function alertLocation(a:A){return a.location||fieldFromText(a.message_text,"(?:📍\\s*)?(?:المنطقة|الموقع|Biome|Location|Region|Area)")||fieldFromText(a.raw_payload?.source_text||a.raw_payload?.raw?.row_text,"(?:Biome|Location|Region|Area)")||"المنطقة غير محددة";}
 function divinePetName(a:Dv){return a.pet_name||fieldFromText(a.raw_payload?.source_text||a.raw_payload?.raw?.row_text,"(?:Animal Name|Pet Name|Hatched Pet|Hatched Animal|Pet|Animal|Name)")||"اسم الحيوان غير متوفر";}
 function divineLocation(a:Dv){return a.location||fieldFromText(a.raw_payload?.source_text,"(?:Biome|Location|Region|Area)")||"المنطقة غير محددة";}
@@ -116,7 +92,7 @@ export default function Home(){
  <header className="top"><div className="brand"><div><b style={{fontSize:18}}>تنبيهات ماب البيض العربي</b></div></div></header>
 
  <EventBanner/>
-  <a href="https://t.me/s_lobegg" target="_blank" rel="noopener noreferrer" aria-label="انضم إلى قناة الرصد والتنبيهات على تيليجرام" style={{display:"flex",alignItems:"center",gap:12,margin:"14px 0 18px",padding:"10px 14px",border:"1px solid rgba(49,212,194,.38)",borderRadius:12,background:"linear-gradient(110deg,#14243a,#17394b 65%,#123b43)",boxShadow:"0 8px 20px rgba(0,0,0,.2)",position:"relative",overflow:"hidden",transition:"transform .2s,border-color .2s"}} onMouseEnter={event=>{event.currentTarget.style.transform="translateY(-3px)";event.currentTarget.style.borderColor="var(--gold)"}} onMouseLeave={event=>{event.currentTarget.style.transform="none";event.currentTarget.style.borderColor="rgba(49,212,194,.48)"}}>
+ <div className="home-feature-links"><a className="telegram-home-cta" href="https://t.me/s_lobegg" target="_blank" rel="noopener noreferrer" aria-label="انضم إلى قناة الرصد والتنبيهات على تيليجرام" style={{display:"flex",alignItems:"center",gap:12,margin:"14px 0 18px",padding:"10px 14px",border:"1px solid rgba(49,212,194,.38)",borderRadius:12,background:"linear-gradient(110deg,#14243a,#17394b 65%,#123b43)",boxShadow:"0 8px 20px rgba(0,0,0,.2)",position:"relative",overflow:"hidden",transition:"transform .2s,border-color .2s"}} onMouseEnter={event=>{event.currentTarget.style.transform="translateY(-3px)";event.currentTarget.style.borderColor="var(--gold)"}} onMouseLeave={event=>{event.currentTarget.style.transform="none";event.currentTarget.style.borderColor="rgba(49,212,194,.48)"}}>
   <img src="https://cdn.simpleicons.org/telegram/26A5E4" alt="صورة قناة الرصد والتنبيهات" onError={event=>{event.currentTarget.style.display="none"}} style={{width:46,height:46,flex:"0 0 46px",borderRadius:12,objectFit:"cover",border:"2px solid rgba(230,169,78,.7)",background:"#0c1728",boxShadow:"0 0 22px rgba(49,212,194,.18)"}}/>
   <div style={{flex:1,minWidth:0}}>
    <div style={{fontSize:11,color:"#8ceadd",fontWeight:700,marginBottom:5}}>TELEGRAM · EGGSLOB</div>
@@ -125,15 +101,22 @@ export default function Home(){
    <div style={{display:"inline-flex",alignItems:"center",gap:7,marginTop:7,padding:"6px 10px",borderRadius:"10px 4px 10px 4px",background:"linear-gradient(135deg,#31d4c2,#169d9c)",color:"#071725",fontWeight:800,fontSize:12}}> <Send size={14}/> انضم إلى قناة تيليجرام </div>
   </div>
   <Send size={18} style={{color:"#8ceadd",flex:"0 0 auto",opacity:.9}}/>
- </a>
- <div className="home-feature-links"><a href="/live" aria-label="افتح صفحة الأحداث المباشرة" className="live-home-cta"><span className="live-home-icon"><Radio size={25}/></span><span className="live-home-copy"><small>LIVE · EGGSLOB</small><b>الأحداث المباشرة</b><em>مواعيد الأحداث والفعاليات لحظة بلحظة</em></span><span className="live-home-arrow">←</span></a></div>
+ </a><a href="/live" aria-label="افتح صفحة الأحداث المباشرة" className="live-home-cta"><span className="live-home-icon"><Radio size={25}/></span><span className="live-home-copy"><small>LIVE · EGGSLOB</small><b>الأحداث المباشرة</b><em>مواعيد الأحداث والفعاليات لحظة بلحظة</em></span><span className="live-home-arrow">←</span></a></div>
+
  <section className="stats"><div className="stat"><span><Activity size={14} style={{display:"inline",marginLeft:5}}/>تنبيهات اليوم</span><strong>{d?.totals?.today??"—"}</strong></div><div className="stat"><span><Archive size={14} style={{display:"inline",marginLeft:5}}/>رصد اليوم</span><strong>{d?.totals?.total??"—"}</strong></div><div className="stat"><span><Gem size={14} style={{display:"inline",marginLeft:5}}/>الديفاينات المحفوظة</span><strong>{d?.divines?.length??"—"}</strong></div><div className="stat visitor-stat" role="button" tabIndex={0} aria-label="الانتقال إلى مجلس الزوار أسفل الصفحة" onClick={()=>document.getElementById("visitor-panel")?.scrollIntoView({behavior:"smooth",block:"start"})} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();document.getElementById("visitor-panel")?.scrollIntoView({behavior:"smooth",block:"start"})}}} style={{cursor:"pointer"}}><div className="visitor-stat-heading"><span><Users size={16} style={{display:"inline",marginLeft:5}}/>مجلس الزوار</span><strong>{visitorMessages.length}</strong></div><div className="visitor-stat-message" aria-live="polite" key={visitorMessages[visitorIndex]?.id??"empty"}>{visitorMessages.length>0?<><b>{visitorMessages[visitorIndex]?.display_name}</b><p>{visitorMessages[visitorIndex]?.message_text}</p><small>رسالة زائر · تتبدل كل 5.5 ثوانٍ</small></>:<><b>بانتظار زوار المجلس</b><p>ستظهر رسائل الزوار هنا تلقائياً.</p></>}</div></div></section>
  <div className="section-head"><h2><Radio size={19} style={{display:"inline",color:"var(--gold)",marginLeft:8}}/>آخر التنبيهات</h2><button className="btn" onClick={load}><RefreshCw size={15} style={{display:"inline",marginLeft:6}}/>تحديث</button></div>
  <div className="alerts alert-feed" style={{marginTop:14,maxHeight:520,overflowY:"auto",overflowX:"hidden",overscrollBehavior:"contain",touchAction:"pan-y",border:"1px solid var(--line, rgba(255,255,255,.12))",borderRadius:16,padding:12}}>
   <div className="filters rarity-filters" style={{position:"sticky",top:-12,zIndex:2,margin:"-12px -12px 14px",padding:"12px",background:"var(--panel, #151722)",borderBottom:"1px solid var(--line, rgba(255,255,255,.12))"}}>{["الكل","Divine","Eternal","Secret"].map(x=><button key={x} className={f===x?"active":""} onClick={()=>F(x)}>{x}</button>)}</div>
-  {loading?<div className="empty">جارٍ تحميل التنبيهات...</div>:list.length===0?<div className="empty">لا توجد تنبيهات محفوظة حتى الآن.<br/><small>ستظهر تلقائياً بعد استقبال البيانات من البوت.</small></div>:visibleAlerts.map(a=><article className="alert" key={a.id}><div className="alert-media"><div className="alert-image-wrap egg-image-wrap"><img src={eggArtworkUrl(a)} alt={a.egg_name||"بيضة "+alertPetName(a)} referrerPolicy="no-referrer" onError={event=>{const img=event.currentTarget;const candidates=eggArtworkCandidates(a);const next=Number(img.dataset.fallbackIndex||0)+1;if(next<candidates.length){img.dataset.fallbackIndex=String(next);img.src=candidates[next]}else{img.style.display="none"}}}/><small>{a.egg_name||"البيضة"}</small></div><div className="alert-image-wrap pet-image-wrap"><img src={a.pet_image||a.image_url||""} alt={alertPetName(a)} onError={event=>{event.currentTarget.style.display="none"}}/><small>الحيوان</small></div></div><div><h3>{a.alert_type==="event"?"📢 حدث جديد":a.rarity==="Divine"?"💎 ظهور بيضة Divine":a.rarity==="Eternal"?"✨ ظهور بيضة Eternal":a.rarity==="Secret"?"🔮 ظهور بيضة Secret":"🥚 ظهور "+a.rarity}</h3><div style={{marginBottom:7}}>{alertPetName(a)}</div><div className="meta"><span>📍 {alertLocation(a)}</span><span>🕒 {fmt(a.spawn_at??a.created_at)}</span>{a.income&&<span>💰 {a.income}</span>}{a.speed&&<span>⚡ {a.speed}</span>}</div></div><span className="rarity">{a.rarity}</span></article>)}
+  {loading?<div className="empty">جارٍ تحميل التنبيهات...</div>:list.length===0?<div className="empty">لا توجد تنبيهات محفوظة حتى الآن.<br/><small>ستظهر تلقائياً بعد استقبال البيانات من البوت.</small></div>:visibleAlerts.map(a=><article className="alert" key={a.id}><div className="alert-media"><div className="alert-image-wrap pet-image-wrap"><img src={a.pet_image||a.image_url||""} alt={alertPetName(a)} onError={event=>{event.currentTarget.style.display="none"}}/><small>الحيوان</small></div></div><div><h3>{a.alert_type==="event"?"📢 حدث جديد":a.rarity==="Divine"?"💎 ظهور بيضة Divine":a.rarity==="Eternal"?"✨ ظهور بيضة Eternal":a.rarity==="Secret"?"🔮 ظهور بيضة Secret":"🥚 ظهور "+a.rarity}</h3><div style={{marginBottom:7}}>{alertPetName(a)}</div><div className="meta"><span>📍 {alertLocation(a)}</span><span>🕒 {fmt(a.spawn_at??a.created_at)}</span>{a.income&&<span>💰 {a.income}</span>}{a.speed&&<span>⚡ {a.speed}</span>}</div></div><span className="rarity">{a.rarity}</span></article>)}
  </div>
  <div className="alert-pagination"><button className="btn" disabled={alertPage===0} onClick={()=>AP(p=>Math.max(0,p-1))}>← الأحدث</button><span className="muted">صفحة {alertPage+1} من {alertPageCount}</span><button className="btn" disabled={alertPage+1>=alertPageCount} onClick={()=>AP(p=>Math.min(alertPageCount-1,p+1))}>الأقدم →</button></div>
+ <section className="panel saved-archive" style={{marginTop:22}} aria-labelledby="saved-archive-title">
+  <div className="section-head" style={{marginTop:0}}><h2 id="saved-archive-title"><Archive size={19} style={{display:"inline",marginLeft:8,color:"var(--gold)"}}/>سجل المحفوظات</h2><span className="muted" style={{fontSize:12}}>الحيوانات المحفوظة من الرصد</span></div>
+  {!d?.divines?.length?<div className="empty">لا توجد سجلات محفوظة حالياً.</div>:<div className="saved-archive-grid">{d.divines.map(item=><article className="saved-archive-item" key={item.id}>
+   {item.image_url?<img src={item.image_url} alt={divinePetName(item)} onError={event=>{event.currentTarget.style.display="none"}}/>:<div className="saved-archive-placeholder"><Gem size={22}/></div>}
+   <div><b>{divinePetName(item)}</b><span>{item.egg_name||item.rarity}</span><small>{divineLocation(item)} · {fmt(item.spawn_at||item.observed_at)}</small></div>
+  </article>)}</div>}
+ </section>
  <section className="panel" style={{marginTop:18,display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}><div><b>حالة الاتصال</b><div className="muted" style={{fontSize:13,marginTop:5}}>آخر اتصال: {fmt(d?.heartbeat?.last_seen_at??null)}</div></div><span className="muted" style={{fontSize:12}}>توقيت السعودية</span></section>
 
  <section id="visitor-panel" className="panel visitor-panel" style={{marginTop:24,scrollMarginTop:24}} aria-labelledby="visitor-title">
