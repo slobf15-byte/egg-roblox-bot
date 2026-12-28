@@ -37,7 +37,7 @@ export default function LivePage(){
  const currentAlerts=alerts.slice(0,12);
  const alertText=(a:AlertItem)=>[a.egg_name,a.pet_name,a.location,a.message_text,typeof a.raw_payload==="string"?a.raw_payload:JSON.stringify(a.raw_payload??"")].join(" ").toLowerCase();
  const lastButterfly=alerts.find(a=>/butterfly bloom|butterflies|butterfly event/.test(alertText(a)));
- const lastSlickRick=alerts.find(a=>/slick\\s?rick|black market dealer/.test(alertText(a)));
+ const lastSlickRick=alerts.find(a=>/slick\s?rick|black market dealer/.test(alertText(a)));
  const butterflyImage=lastButterfly?.image_url||lastButterfly?.pet_image||lastButterfly?.egg_image||"https://files.bo3.gg/uploads/image/131511/image/webp-84bdd2cbd77206cb85353c03f972c42d.webp";
  const slickRickImage=lastSlickRick?.pet_image||lastSlickRick?.image_url||lastSlickRick?.egg_image||"";
 
