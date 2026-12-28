@@ -53,9 +53,8 @@ EGG_CHECK_INTERVAL = 10
 EVENT_CHECK_INTERVAL = 10
 COMMAND_POLL_TIMEOUT = 2
 
-# Discord ingestion is intentionally disabled. Live rare-egg alerts come from StealEgg history.
-# Keep this hard-disabled even if an old ENABLE_DISCORD_BRIDGE=true environment variable remains.
-ENABLE_DISCORD_BRIDGE = False
+# Discord source bridge is enabled again; set ENABLE_DISCORD_BRIDGE=false to disable it.
+ENABLE_DISCORD_BRIDGE = os.getenv("ENABLE_DISCORD_BRIDGE", "true").strip().lower() in ("1", "true", "yes", "on")
 DISCORD_BOT_TOKEN = os.getenv("DISCORD_BOT_TOKEN", "").strip()
 DISCORD_CHANNEL_ID = os.getenv("DISCORD_CHANNEL_ID", "").strip()
 DISCORD_SOURCE_AUTHOR_IDS = {
