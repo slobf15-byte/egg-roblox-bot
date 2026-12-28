@@ -54,7 +54,8 @@ EVENT_CHECK_INTERVAL = 10
 COMMAND_POLL_TIMEOUT = 2
 
 # Discord source bridge is enabled again; set ENABLE_DISCORD_BRIDGE=false to disable it.
-# Discord channel ingestion is disabled; live alerts continue through StealEgg history.\nENABLE_DISCORD_BRIDGE = False
+# Discord channel ingestion is disabled; live alerts continue through StealEgg history.
+ENABLE_DISCORD_BRIDGE = False
 DISCORD_BOT_TOKEN = os.getenv("DISCORD_BOT_TOKEN", "").strip()
 DISCORD_CHANNEL_ID = os.getenv("DISCORD_CHANNEL_ID", "").strip()
 DISCORD_SOURCE_AUTHOR_IDS = {
