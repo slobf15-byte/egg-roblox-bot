@@ -762,16 +762,20 @@ def enrich_history_rarity(records):
     pending = {}
 
     for record in records or []:
-        if not isinstance(record, dict) or rarity_key(record.get("rarity")):
+        if not isinstance(record, dict):
+            continue
+        needs_rarity = not rarity_key(record.get("rarity"))
+        needs_biome = not clean_text(record.get("biome"))
+        if not needs_rarity and not needs_biome:
             continue
         url = clean_text(record.get("url"))
         if not url:
             continue
         entry = cache.get(url)
         if isinstance(entry, dict) and now - float(entry.get("checked_at", 0)) < PET_RARITY_CACHE_TTL:
-            if entry.get("rarity"):
+            if needs_rarity and entry.get("rarity"):
                 record["rarity"] = entry["rarity"]
-            if entry.get("biome") and not record.get("biome"):
+            if needs_biome and entry.get("biome"):
                 record["biome"] = entry["biome"]
         else:
             pending[url] = None
@@ -803,12 +807,12 @@ def enrich_history_rarity(records):
                 cache[url] = result
 
     for record in records or []:
-        if not isinstance(record, dict) or rarity_key(record.get("rarity")):
+        if not isinstance(record, dict):
             continue
         entry = cache.get(clean_text(record.get("url")), {})
-        if entry.get("rarity"):
+        if not rarity_key(record.get("rarity")) and entry.get("rarity"):
             record["rarity"] = entry["rarity"]
-        if entry.get("biome") and not record.get("biome"):
+        if not record.get("biome") and entry.get("biome"):
             record["biome"] = entry["biome"]
 
     if pending:
