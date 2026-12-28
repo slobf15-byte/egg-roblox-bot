@@ -19,7 +19,7 @@ from bs4 import BeautifulSoup
 from divine_spawn_tracker import record_divine_history
 from divine_cycle_monitor import record_source_poll
 from divine_pattern_analyzer import analyze as analyze_divine_patterns
-from dashboard_bridge import publish_alert_async
+from dashboard_bridge import publish_alert_async, publish_history_alert_async
 
 # =========================================================
 # EGGSLOB BOT - نسخة محسنة لتنبيهات البيوض
@@ -55,7 +55,8 @@ COMMAND_POLL_TIMEOUT = 2
 
 # Discord -> Telegram bridge. Set these in the hosting environment.
 # Discord bridge is enabled by default; set ENABLE_DISCORD_BRIDGE=false only to disable it.
-ENABLE_DISCORD_BRIDGE = os.getenv("ENABLE_DISCORD_BRIDGE", "true").strip().lower() in {"1", "true", "yes", "on"}
+# Discord ingestion is intentionally disabled; live alerts now come from StealEgg history.
+ENABLE_DISCORD_BRIDGE = False
 DISCORD_BOT_TOKEN = os.getenv("DISCORD_BOT_TOKEN", "").strip()
 DISCORD_CHANNEL_ID = os.getenv("DISCORD_CHANNEL_ID", "").strip()
 DISCORD_SOURCE_AUTHOR_IDS = {
@@ -1026,8 +1027,31 @@ def check_rare_eggs():
     for pet in reversed(new_records):
         identifier = record_id(pet)
 
-        # تم إيقاف تنبيهات البيوض النادرة من EGGSLOB؛ مصدرها الآن Discord فقط.
-        # نحتفظ بقراءة السجل لاكتشاف الأخطبوط كتنبيه مستقل.
+        # إرسال الظهورات الجديدة من مصدر StealEgg مباشرة إلى لوحة الموقع.
+        rarity = rarity_key(pet.get("rarity"))
+        if rarity in {"secret", "eternal", "divine"}:
+            pet_name_ar = translate_pet(pet.get("name", ""))
+            egg_name_ar = translate_name_to_arabic(
+                pet.get("egg_name") or (clean_text(pet.get("name", "")) + " Egg")
+            )
+            location_ar = translate_biome(pet.get("biome"))
+            publish_history_alert_async(
+                {
+                    "source_event_id": identifier,
+                    "rarity": rarity,
+                    "pet_name": pet_name_ar,
+                    "egg_name": egg_name_ar,
+                    "location": location_ar,
+                    "spawned": pet.get("spawned"),
+                    "pet_image": pet.get("pet_image"),
+                    "egg_image": pet.get("egg_image"),
+                    "pet_url": pet.get("url"),
+                    "raw": pet.get("raw") if isinstance(pet.get("raw"), dict) else {},
+                }
+            )
+            log.info("تم إرسال تنبيه StealEgg إلى لوحة الموقع: %s | %s", pet_name_ar, rarity)
+
+        # تنبيه الأخطبوط المستقل يبقى كما هو.
         if is_octopus(pet.get("name", "")) and identifier not in octopus_seen:
             details = get_pet_details(pet, fetch_page=True)
             send_octopus_alert(pet, details)
