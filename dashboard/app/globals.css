@@ -284,3 +284,13 @@ body:before{opacity:.14;background-image:linear-gradient(45deg,transparent 46%,r
 .live-event-card{position:relative}
 .live-event-placeholder{min-height:110px}
 @media(max-width:700px){.live-history-links{grid-template-columns:1fr}.live-history-links a{padding:12px 14px}}
+
+/* Last-seen event timers */
+.live-last-seen-card{display:flex;align-items:center;gap:18px}
+.live-last-seen-icon{position:relative;display:grid;place-items:center;flex:0 0 112px;width:112px;height:112px;border-radius:50%;overflow:hidden;border:1px solid color-mix(in srgb,var(--timer-accent) 65%,transparent);background:radial-gradient(circle at 50% 35%,#243752,#0e182a 72%);box-shadow:0 0 24px color-mix(in srgb,var(--timer-accent) 20%,transparent)}
+.live-last-seen-icon>img{width:100%;height:100%;object-fit:cover}
+.live-last-seen-icon>svg{width:38px;height:38px;color:var(--timer-accent)}
+.live-last-seen-clock{position:absolute;inset:auto 4px 4px;display:block;padding:4px 3px;border:1px solid rgba(255,255,255,.18);border-radius:20px;background:rgba(5,12,24,.91);color:#fff;font-size:10px;font-weight:800;text-align:center;direction:ltr;white-space:nowrap}
+.live-last-seen-card .live-timer-content{min-width:0;flex:1}
+.live-last-seen-card .live-status-pill{display:inline-flex;margin:5px 0}
+@media(max-width:600px){.live-last-seen-card{align-items:flex-start;gap:12px}.live-last-seen-icon{flex-basis:88px;width:88px;height:88px}.live-last-seen-clock{font-size:9px}}
