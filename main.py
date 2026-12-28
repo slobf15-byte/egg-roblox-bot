@@ -899,6 +899,9 @@ def enrich_history_rarity(records):
             record["pet_image"] = entry["pet_image"]
         if not record.get("egg_image") and entry.get("egg_image"):
             record["egg_image"] = entry["egg_image"]
+        for field in ("income", "speed", "egg_size"):
+            if not record.get(field) and entry.get(field):
+                record[field] = entry[field]
 
     if pending:
         save_json(PET_RARITY_CACHE_FILE, cache)
