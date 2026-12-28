@@ -53,9 +53,8 @@ EGG_CHECK_INTERVAL = 10
 EVENT_CHECK_INTERVAL = 10
 COMMAND_POLL_TIMEOUT = 2
 
-# Discord -> Telegram bridge. Set these in the hosting environment.
-# Discord bridge is enabled by default; set ENABLE_DISCORD_BRIDGE=false only to disable it.
-# Discord ingestion is intentionally disabled; live alerts now come from StealEgg history.
+# Discord ingestion is intentionally disabled. Live rare-egg alerts come from StealEgg history.
+# Keep this hard-disabled even if an old ENABLE_DISCORD_BRIDGE=true environment variable remains.
 ENABLE_DISCORD_BRIDGE = False
 DISCORD_BOT_TOKEN = os.getenv("DISCORD_BOT_TOKEN", "").strip()
 DISCORD_CHANNEL_ID = os.getenv("DISCORD_CHANNEL_ID", "").strip()
