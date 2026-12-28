@@ -74,6 +74,9 @@ def _send(raw_text, formatted_text, images, is_egg_alert, source_event_id):
         "speed": speed,
         "game_url": game_url,
         "image_url": images[0] if images else None,
+        # Discord embed.image is the main pet artwork; embed.thumbnail is the egg icon.
+        "pet_image": images[0] if images else None,
+        "egg_image": images[1] if len(images) > 1 else None,
         "message_text": formatted_text,
         "source_name": "عبدالله الحربي",
         "spawn_at": spawn_at,
