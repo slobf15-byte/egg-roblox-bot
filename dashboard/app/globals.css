@@ -206,3 +206,19 @@ body:before{opacity:.14;background-image:linear-gradient(45deg,transparent 46%,r
 .alert-image-wrap img{width:52px;height:52px;object-fit:contain;border-radius:12px;background:rgba(49,212,194,.07);border:1px solid rgba(49,212,194,.2)}
 .alert-image-wrap small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:9px}
 @media(max-width:700px){.alert{grid-template-columns:1fr minmax(0,1fr)}.alert-media{grid-column:1/-1;justify-content:flex-start}.alert-image-wrap{width:64px}.alert-image-wrap img{width:56px;height:56px}}
+
+
+/* Restore balanced dashboard tiles and correctly size the two alert thumbnails */
+.stats{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+.stats>.stat{min-width:0;min-height:132px}
+.alert{grid-template-columns:132px minmax(0,1fr) auto}
+.alert-media{width:132px;gap:8px}
+.alert-image-wrap{width:62px;flex:0 0 62px}
+.alert-image-wrap img{width:58px;height:58px;padding:4px;object-fit:contain;background:#f4f1e8;border:1px solid rgba(230,169,78,.38);border-radius:12px}
+@media(max-width:700px){
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .alert{grid-template-columns:minmax(0,1fr) auto}
+ .alert-media{grid-column:1/-1;width:auto;justify-content:flex-start}
+ .alert-image-wrap{width:64px;flex-basis:64px}
+ .alert-image-wrap img{width:58px;height:58px}
+}
