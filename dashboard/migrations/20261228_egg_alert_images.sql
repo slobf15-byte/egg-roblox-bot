@@ -1,2 +1,0 @@
-ALTER TABLE egg_alerts ADD COLUMN IF NOT EXISTS pet_image TEXT;
-ALTER TABLE egg_alerts ADD COLUMN IF NOT EXISTS egg_image TEXT;
