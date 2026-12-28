@@ -7,7 +7,7 @@ type D={alerts:A[];divines:Dv[];totals:{total:number;today:number};heartbeat:{st
 const fmt=(v:string|null)=>v?new Intl.DateTimeFormat("ar-SA",{dateStyle:"medium",timeStyle:"medium",timeZone:"Asia/Riyadh"}).format(new Date(v)):"غير مسجل";
 function fieldFromText(text:string|undefined|null, labels:string){
  if(!text)return null;
- const match=text.match(new RegExp("(?:^|[\\n\\r])\\s*(?:"+labels+")\\s*[:：-]\\s*([^\\n\\r]+)","im"));
+ const match=text.match(new RegExp("(?:^|[\\n\\r]|(?<=\\s))\\s*(?:"+labels+")\\s*[:：-]\\s*([^\\n\\r|,;]+)","im"));
  return match?.[1]?.replace(/[*_‎‏]/g,"").trim()||null;
 }
 function alertPetName(a:A){return a.pet_name||fieldFromText(a.message_text,"(?:🐾\\s*)?(?:اسم الحيوان|Animal Name|Pet Name|Hatched Pet|Hatched Animal|Pet|Animal|Name)")||fieldFromText(a.raw_payload?.source_text,"(?:Animal Name|Pet Name|Hatched Pet|Hatched Animal|Pet|Animal|Name)")||a.egg_name||"اسم الحيوان غير متوفر";}
@@ -20,7 +20,7 @@ const PET_EGG_OVERRIDES:Record<string,string>={
  "glyptodon":"Extinction Egg","sabertooth":"Extinction Egg","mecha scrambler":"Mecha Egg"
 };
 function eggArtworkCandidates(a:A){
- // Use the original English source name for artwork lookup; pet_name may already be translated to Arabic.
+ // Preserve the existing animal image. Resolve only the matching egg artwork from StealEgg.com's catalog.
  const source=a.raw_payload?.source_text||"";
  const sourcePet=fieldFromText(source,"(?:🐾\\s*)?(?:Animal Name|Pet Name|Hatched Pet|Hatched Animal|Pet|Animal|Name)");
  const petRaw=(sourcePet||a.pet_name||"").trim().replace(/\\s+egg$/i,"").trim();
@@ -29,7 +29,8 @@ function eggArtworkCandidates(a:A){
  const englishEgg=explicit&&/[A-Za-z]/.test(explicit)&&/egg/i.test(explicit)?explicit:null;
  const override=PET_EGG_OVERRIDES[pet.toLowerCase()];
  const names=[englishEgg,override,pet?pet+" Egg":null];
- const urls=names.filter((name):name is string=>!!name).map(name=>"/api/egg-artwork?name="+encodeURIComponent(name));
+ const slug=(name:string)=>name.toLowerCase().trim().replace(/['’]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+ const urls=names.filter((name):name is string=>!!name).map(name=>"https://stealegg.com/assets/images/eggs/"+slug(name)+".webp");
  if(a.egg_image)urls.push(a.egg_image);
  return [...new Set(urls)];
 }
