@@ -7,7 +7,7 @@ export async function GET() {
   try {
     await Promise.all([ensureAdminAudit(),ensureVisitorSchema()]);
     const [counts,heartbeat,logs,divine,visitors,audit] = await Promise.all([
-      db.query("SELECT COUNT(*)::int AS alerts,COUNT(*) FILTER(WHERE created_at>=date_trunc('day',now()))::int AS today FROM egg_alerts"),
+      db.query("SELECT COUNT(*)::int AS alerts,COUNT(*) FILTER(WHERE created_at>=date_trunc('day',now()))::int AS today FROM egg_alerts WHERE COALESCE(raw_payload->>'source','') <> 'stealegg_live_history' AND LOWER(COALESCE(source_name,'')) <> 'stealegg live stock'"),
       db.query("SELECT * FROM bot_heartbeat WHERE id=1"),
       db.query("SELECT id,level,message,created_at FROM bot_logs ORDER BY created_at DESC LIMIT 50"),
       db.query("SELECT COUNT(*)::int AS total,MAX(COALESCE(spawn_at,observed_at)) AS latest FROM divine_spawn_archive"),
