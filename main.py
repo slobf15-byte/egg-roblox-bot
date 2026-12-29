@@ -1983,6 +1983,8 @@ def main():
 
     log.info("===================================")
     log.info("🥚 تم تشغيل بوت تنبيهات البيوض - النسخة المحسنة")
+    log.info("Site-originated Telegram alerts are disabled; Divine archive monitoring remains active.")
+    log.info("Discord-to-Telegram bridge requested state: enabled=%s token_configured=%s channel_configured=%s", ENABLE_DISCORD_BRIDGE, bool(DISCORD_BOT_TOKEN), bool(DISCORD_CHANNEL_ID))
     log.info("فحص سجل الحيوانات للأخطبوط فقط: كل %s ثوانٍ", EGG_CHECK_INTERVAL)
     log.info("فحص الأحداث: كل %s ثوانٍ", EVENT_CHECK_INTERVAL)
     log.info("عدد المشتركين: %s", len(subscribers))
