@@ -67,7 +67,7 @@ export default function Admin(){
  const sectionTitle=nav.find(x=>x[0]===tab)?.[1]||"الإدارة";
  const renderToolbar=(type:string,rows:Row[])=><div className="panel" style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center",marginBottom:14}}>
   <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث بالاسم أو المنطقة أو النص..." style={{flex:"1 1 230px",minWidth:180}}/>
-  {(type==="alerts"||type==="history")&&<select value={rarity} onChange={e=>setRarity(e.target.value)}><option value="all">كل الندرات</option><option value="Divine">Divine</option><option value="Eternal">Eternal</option><option value="Secret">Secret</option></select>}
+  {(type==="alert"||type==="history")&&<select value={rarity} onChange={e=>setRarity(e.target.value)}><option value="all">كل الندرات</option><option value="Divine">Divine</option><option value="Eternal">Eternal</option><option value="Secret">Secret</option></select>}
   <button className="btn" disabled={!rows.length} onClick={()=>exportCsv(rows,"eggslob-"+type+".csv")}>تصدير CSV</button>
   <button className="btn" disabled={!selected.length||busy} onClick={()=>requestDelete(type,selected)}>حذف المحدد ({selected.length})</button>
   <button className="btn" onClick={()=>{setSearch("");setRarity("all");setSelected([])}}>مسح الفلاتر</button>
