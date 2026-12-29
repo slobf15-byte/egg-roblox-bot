@@ -9,7 +9,7 @@ import requests
 log = logging.getLogger("eggslob.dashboard")
 
 DASHBOARD_INGEST_DEFAULT = (
-    "https://eggslob-control-git-feat-eggslob-dashboard-royal-draw.vercel.app/api/ingest"
+    "https://eggslob-control-royal-draw.vercel.app/api/ingest"
 )
 
 FIELD_LABELS = (
@@ -102,98 +102,6 @@ def _send(raw_text, formatted_text, images, is_egg_alert, source_event_id):
         log.warning("Dashboard sync failed without affecting Telegram: %s", exc)
 
 
-
-def _send_history_record(record):
-    """Publish a newly observed StealEgg live-history record to the website."""
-    url = os.getenv("DASHBOARD_INGEST_URL", DASHBOARD_INGEST_DEFAULT).strip()
-    token = (
-        os.getenv("BOT_INGEST_TOKEN", "")
-        or os.getenv("DASHBOARD_INGEST_TOKEN", "")
-    ).strip()
-    if not url or not token:
-        log.warning("StealEgg website alerts skipped: dashboard ingest token is not configured.")
-        return
-
-    rarity_key = str(record.get("rarity") or "").lower()
-    rarity = {"secret": "Secret", "eternal": "Eternal", "divine": "Divine"}.get(rarity_key, "Unknown")
-    rarity_ar = {"secret": "سيكريت", "eternal": "إترنال", "divine": "ديفاين"}.get(rarity_key, "نادرة")
-    pet_name = str(record.get("pet_name") or "غير معروف").strip()
-    egg_name = str(record.get("egg_name") or "غير محددة").strip()
-    location = str(record.get("location") or "غير محددة").strip()
-    spawned = str(record.get("spawned") or "وقت غير متوفر").strip()
-    message = (
-        "🚨 تم رصد ظهور بيضة نادرة من المصدر المباشر!\n\n"
-        f"🐾 الحيوان: {pet_name}\n"
-        f"🥚 البيضة: {egg_name}\n"
-        f"💎 الندرة: {rarity_ar}\n"
-        f"📍 المنطقة: {location}\n"
-        f"⚡ السرعة المطلوبة للمنطقة: {record.get('speed') or 'غير متوفرة في المصدر'}\n"
-        f"💰 قيمة الحيوان بعد الفقس: {record.get('income') or 'غير متوفرة في المصدر'}\n"
-        f"🥚 حجم البيضة: {record.get('egg_size') or 'غير متوفر في المصدر'}\n"
-        f"🕒 وقت الظهور في المصدر: {spawned}\n\n"
-        "⚠️ قد يكون البلاغ من سيرفر آخر؛ تحقق من المنطقة داخل اللعبة."
-    )
-    images = [record.get("pet_image"), record.get("egg_image")]
-    raw = record.get("raw") if isinstance(record.get("raw"), dict) else {}
-    payload = {
-        "source_event_id": str(record.get("source_event_id") or ""),
-        "alert_type": "egg",
-        "rarity": rarity,
-        "egg_name": egg_name,
-        "pet_name": pet_name,
-        "location": location,
-        "income": record.get("income"),
-        "speed": record.get("speed"),
-        "egg_size": record.get("egg_size") or "غير متوفر في المصدر",
-        "image_url": record.get("pet_image"),
-        "pet_image": record.get("pet_image"),
-        "egg_image": record.get("egg_image"),
-        "message_text": message,
-        "source_name": "StealEgg Live Stock",
-        "spawn_at": None,
-        "alert_sent_at": datetime.now(timezone.utc).isoformat(),
-        "raw_payload": {
-            "source": "stealegg_live_history",
-            "source_url": record.get("pet_url"),
-            "source_text": spawned,
-            "pet_image": record.get("pet_image"),
-            "egg_image": record.get("egg_image"),
-            "income": record.get("income"),
-            "speed": record.get("speed"),
-            "egg_size": record.get("egg_size"),
-            "images": [image for image in images if image],
-            "raw": raw,
-        },
-    }
-    try:
-        response = requests.post(
-            url,
-            json=payload,
-            headers={"Authorization": "Bearer " + token},
-            timeout=8,
-        )
-        response.raise_for_status()
-        result = response.json()
-        if not result.get("ok"):
-            log.warning("StealEgg dashboard ingest rejected record: %s", result.get("error", "unknown"))
-        else:
-            log.info(
-                "StealEgg dashboard alert synced: inserted=%s alert_id=%s pet=%s",
-                result.get("inserted"), result.get("alert_id"), pet_name
-            )
-    except Exception as exc:
-        log.warning("StealEgg dashboard alert sync failed: %s", exc)
-
-
-def publish_history_alert_async(record):
-    """Publish live-history alerts without waiting for the dashboard request."""
-    thread = threading.Thread(
-        target=_send_history_record,
-        args=(record,),
-        daemon=True,
-        name="stealegg-dashboard-alert",
-    )
-    thread.start()
 
 def publish_alert_async(raw_text, formatted_text, images, is_egg_alert, source_event_id=None):
     thread = threading.Thread(
