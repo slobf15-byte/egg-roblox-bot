@@ -22,7 +22,7 @@ function alertLocation(a:A){return a.location||fieldFromText(a.message_text,"(?:
 function normalizedTelegramAlert(a:A){
  const lines=(a.message_text||"").split(/\\r?\\n/);
  const location=alertLocation(a);
- const speed=alertRegionSpeed({...a,location});
+ const speed=alertRegionSpeed({...a,location,speed:null});
  let speedDone=false,sourceDone=false;
  const out=lines.map(line=>{
   if(/(?:السرعة المطلوبة للمنطقة|سرعة المنطقة|required speed|region speed|speed required)/i.test(line)){
