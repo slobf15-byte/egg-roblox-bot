@@ -1804,11 +1804,12 @@ def start_discord_bridge():
         log.info("Discord bridge disabled by ENABLE_DISCORD_BRIDGE=false; using Steal a Egg sources only.")
         return
 
-    if not DISCORD_BOT_TOKEN or not DISCORD_CHANNEL_ID:
+    if not DISCORD_BOT_TOKEN or (not DISCORD_CHANNEL_ID and not DISCORD_SOURCE_AUTHOR_IDS):
         log.error(
-            "DISCORD_BRIDGE_NOT_STARTED token_configured=%s channel_configured=%s",
+            "DISCORD_BRIDGE_NOT_STARTED token_configured=%s channel_configured=%s dm_allowlist_configured=%s",
             bool(DISCORD_BOT_TOKEN),
             bool(DISCORD_CHANNEL_ID),
+            bool(DISCORD_SOURCE_AUTHOR_IDS),
         )
         return
 
