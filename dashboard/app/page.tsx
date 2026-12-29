@@ -20,8 +20,17 @@ function alertRegionSpeed(a:A){
 }
 function alertLocation(a:A){return a.location||fieldFromText(a.message_text,"(?:📍\\s*)?(?:المنطقة|الموقع|Biome|Location|Region|Area)")||fieldFromText(a.raw_payload?.source_text||a.raw_payload?.raw?.row_text,"(?:Biome|Location|Region|Area)")||"المنطقة غير محددة";}
 function renderTelegramMessage(message:string){
- const chunks=message.split(/(https:\/\/[^\s]+)/g);
- return chunks.map((part,index)=>/^https:\/\//i.test(part)?<a key={index} href={part} target="_blank" rel="noopener noreferrer" style={{color:"#8ceadd",textDecoration:"underline",overflowWrap:"anywhere"}}>{part}</a>:part);
+ const pattern=/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|(https?:\/\/[^\s]+)/g;
+ const nodes:React.ReactNode[]=[];
+ let cursor=0,index=0,match:RegExpExecArray|null;
+ while((match=pattern.exec(message))!==null){
+  if(match.index>cursor)nodes.push(message.slice(cursor,match.index));
+  const url=match[2]||match[3],label=match[1]||url;
+  nodes.push(<a key={index++} href={url} target="_blank" rel="noopener noreferrer" style={{color:"#8ceadd",textDecoration:"underline",overflowWrap:"anywhere"}}>{label}</a>);
+  cursor=pattern.lastIndex;
+ }
+ if(cursor<message.length)nodes.push(message.slice(cursor));
+ return nodes;
 }
 function divinePetName(a:Dv){return a.pet_name||fieldFromText(a.raw_payload?.source_text||a.raw_payload?.raw?.row_text,"(?:Animal Name|Pet Name|Hatched Pet|Hatched Animal|Pet|Animal|Name)")||"اسم الحيوان غير متوفر";}
 function divineLocation(a:Dv){return a.location||fieldFromText(a.raw_payload?.source_text,"(?:Biome|Location|Region|Area)")||"المنطقة غير محددة";}
