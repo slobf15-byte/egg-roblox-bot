@@ -19,7 +19,7 @@ from bs4 import BeautifulSoup
 from divine_spawn_tracker import record_divine_history
 from divine_cycle_monitor import record_source_poll
 from divine_pattern_analyzer import analyze as analyze_divine_patterns
-from dashboard_bridge import publish_alert_async, publish_history_alert_async
+from dashboard_bridge import publish_alert_async
 
 # =========================================================
 # EGGSLOB BOT - نسخة محسنة لتنبيهات البيوض
