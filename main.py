@@ -53,9 +53,8 @@ EGG_CHECK_INTERVAL = 10
 EVENT_CHECK_INTERVAL = 10
 COMMAND_POLL_TIMEOUT = 2
 
-# Discord source bridge is enabled again; set ENABLE_DISCORD_BRIDGE=false to disable it.
-# Discord channel ingestion is disabled; live alerts continue through StealEgg history.
-ENABLE_DISCORD_BRIDGE = False
+# Telegram alerts are sourced from the Discord bridge; website history is archive-only.
+ENABLE_DISCORD_BRIDGE = True
 DISCORD_BOT_TOKEN = os.getenv("DISCORD_BOT_TOKEN", "").strip()
 DISCORD_CHANNEL_ID = os.getenv("DISCORD_CHANNEL_ID", "").strip()
 DISCORD_SOURCE_AUTHOR_IDS = {
@@ -1070,17 +1069,8 @@ def check_rare_eggs():
         len(new_divines),
     )
     for divine in new_divines:
-        message = (
-            "🚨 تم رصد ظهور ديفاين جديد!\n\n"
-            f"🥚 الحيوان: {divine.get('name', 'غير معروف')}\n"
-            f"📍 المنطقة: {translate_biome(divine.get('biome'))}\n"
-            f"🕒 وقت الظهور في المصدر: {divine.get('spawned', 'غير متوفر')}\n"
-            f"🛰️ وقت اكتشافه: {divine.get('observed_at', 'غير متوفر')}\n\n"
-            "✅ هذا تنبيه رصد من سجل الظهورات، وليس توقعًا.\n"
-            "⚠️ قد يكون البلاغ من سيرفر آخر."
-        )
-        broadcast(message)
-        log.info("تم رصد ديفاين جديد: %s | %s", divine.get("name"), divine.get("biome"))
+        # Archive Divine detections without generating a separate history alert.
+        log.info("تم حفظ رصد ديفاين في الأرشيف: %s | %s", divine.get("name"), divine.get("biome"))
 
     riyadh_now = datetime.now(timezone(timedelta(hours=3)))
     analysis_minute = riyadh_now.strftime("%Y-%m-%d %H:%M")
@@ -1143,53 +1133,14 @@ def check_rare_eggs():
                 pet.get("egg_name") or (clean_text(pet.get("name", "")) + " Egg")
             )
             location_ar = translate_biome(pet.get("biome"))
-            publish_history_alert_async(
-                {
-                    "source_event_id": identifier,
-                    "rarity": rarity,
-                    "pet_name": pet_name_ar,
-                    "egg_name": egg_name_ar,
-                    "location": location_ar,
-                    "income": pet.get("income"),
-                    "speed": pet.get("speed"),
-                    "egg_size": pet.get("egg_size"),
-                    "spawned": pet.get("spawned"),
-                    "pet_image": pet.get("pet_image"),
-                    "egg_image": pet.get("egg_image"),
-                    "pet_url": pet.get("url"),
-                    "raw": pet.get("raw") if isinstance(pet.get("raw"), dict) else {},
-                }
-            )
-            log.info("تم إرسال تنبيه StealEgg إلى لوحة الموقع: %s | %s", pet_name_ar, rarity)
+            # Keep StealEgg records available for Divine tracking and history parsing.
+            # Do not publish or notify from this source; Discord is the sole alert intake.
+            log.info("StealEgg history alert suppressed (archive/monitor only): %s | %s", pet_name_ar, rarity)
 
-            # أرسل تنبيه الظهور الجديد إلى Telegram أيضًا؛ Discord bridge يبقى معطلاً.
-            rarity_ar = RARITY_AR.get(rarity, "نادرة")
-            egg_alert_message = (
-                "🚨 ظهور بيضة نادرة جديدة!\n\n"
-                f"🥚 البيضة: {egg_name_ar}\n"
-                f"🐾 الحيوان: {pet_name_ar}\n"
-                f"💎 الندرة: {rarity_ar}\n"
-                f"📍 المنطقة: {location_ar}\n"
-                f"⚡ السرعة المطلوبة: {pet.get('speed') or find_biome_speed(pet.get('biome'))}\n"
-                f"💰 قيمة الحيوان بعد الفقس: {pet.get('income') or 'غير متوفرة في المصدر'}\n"
-                f"🥚 حجم البيضة: {pet.get('egg_size') or 'غير متوفر في المصدر'}\n"
-                f"🕒 وقت الظهور: {pet.get('spawned', 'غير متوفر')}\n\n"
-                "⚠️ قد يكون البلاغ من سيرفر آخر؛ تحقق من المنطقة داخل اللعبة."
-            )
-            sent, failed = broadcast_two_photos(
-                egg_alert_message, pet.get("egg_image"), pet.get("pet_image")
-            )
-            log.info(
-                "TELEGRAM_EGG_ALERT pet=%s sent=%s failed=%s",
-                pet_name_ar, sent, len(failed)
-            )
-
-        # تنبيه الأخطبوط المستقل يبقى كما هو.
+        # Track octopus IDs without sending a separate StealEgg-origin alert.
         if is_octopus(pet.get("name", "")) and identifier not in octopus_seen:
-            details = get_pet_details(pet, fetch_page=True)
-            send_octopus_alert(pet, details)
             octopus_seen.add(identifier)
-            log.info("تمت معالجة ظهور الأخطبوط: %s", details["name"])
+            log.info("تم تسجيل ظهور الأخطبوط دون تنبيه مستقل: %s", pet.get("name"))
         # السجل الجديد يسجل بعد انتهاء محاولات التنبيه.
         seen.add(identifier)
         egg_state["seen"] = list(seen)[-MAX_SEEN_EGGS:]
@@ -1298,12 +1249,7 @@ def check_live_events():
                     "started": started,
                     "last_seen": started,
                 }
-                broadcast(
-                    "🚨 تم رصد إشارة نشاط للحدث!\n\n"
-                    f"{title}\n🕒 أول رصد: {started}\n\n"
-                    "⚠️ الرصد من صفحة المصدر، وليس اتصالاً مباشراً بسيرفرك."
-                )
-                log.info("تم رصد حدث: %s", title)
+                log.info("تم تحديث حالة الحدث من صفحة المصدر دون إرسال تنبيه مستقل: %s", title)
 
             elif status == "active":
                 old_events.setdefault(event_key, {})
@@ -1316,7 +1262,7 @@ def check_live_events():
                 ended = utc_now().strftime("%Y-%m-%d %H:%M:%S UTC")
                 old_events[event_key]["status"] = "inactive"
                 old_events[event_key]["ended"] = ended
-                broadcast(f"✅ انتهى الحدث:\n{title}\n🕒 وقت الرصد: {ended}")
+                log.info("تم تسجيل انتهاء الحدث من صفحة المصدر دون إرسال تنبيه مستقل: %s", title)
 
         event_state["live_events"] = old_events
         save_json(EVENT_STATE_FILE, event_state)
@@ -1844,8 +1790,6 @@ def forward_discord_alert(text, images, is_egg_alert=False, source_event_id=None
         format_discord_egg_alert(text) if is_egg_alert
         else (watch_message or format_discord_event_alert(text))
     )
-    # حفظ نسخة للوحة الإدارة والمشتركين في الخلفية دون تعطيل تنبيهات Telegram.
-    publish_alert_async(text, message, images, is_egg_alert, source_event_id)
     targets = notification_targets()
     if not targets:
         log.error("تعذر تحويل تنبيه Discord: لا توجد وجهة Telegram محددة.")
@@ -1878,6 +1822,9 @@ def forward_discord_alert(text, images, is_egg_alert=False, source_event_id=None
 
     successes = sum(1 for result in results if result)
     failed = len(targets) - successes
+    if successes:
+        # The website receives a mirror only after Telegram accepted the alert.
+        publish_alert_async(text, message, images, is_egg_alert, source_event_id)
     log.info(
         "Discord alert delivery complete: targets=%s successes=%s failed=%s",
         len(targets), successes, failed
