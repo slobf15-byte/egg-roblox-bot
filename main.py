@@ -1422,7 +1422,7 @@ def extract_discord_embed_alerts(message):
             )
             if roblox_match:
                 game_url = roblox_match.group(0).rstrip(".,;")
-        if game_url and not re.search(r"\bJoin\s+Game\s*:", embed_source, re.I):
+        if game_url and game_url not in embed_source:
             parts.append(f"Join Game: [Click Here]({game_url})")
 
         payload_text = "\n".join(part for part in parts if part)
@@ -2198,34 +2198,3 @@ def handle_updates():
                 "/start - الاشتراك\n"
                 "/events - جدول الأحداث\n"
                 "/status - حالة البوت\n"
-                "/stop - إيقاف التنبيهات"
-            )
-
-
-# =========================================================
-# التشغيل الرئيسي
-# =========================================================
-
-def main():
-    load_storage()
-    start_discord_bridge()
-
-    log.info("===================================")
-    log.info("🥚 تم تشغيل بوت تنبيهات البيوض - النسخة المحسنة")
-    log.info("SITE_ALERTS_ENABLED=%s; website feed is archive-only.", SITE_ALERTS_ENABLED)
-    log.info("Discord-to-Telegram bridge requested state: enabled=%s token_configured=%s channel_configured=%s", ENABLE_DISCORD_BRIDGE, bool(DISCORD_BOT_TOKEN), bool(DISCORD_CHANNEL_ID))
-    log.info("فحص سجل الحيوانات للأخطبوط فقط: كل %s ثوانٍ", EGG_CHECK_INTERVAL)
-    log.info("فحص الأحداث: كل %s ثوانٍ", EVENT_CHECK_INTERVAL)
-    log.info("عدد المشتركين: %s", len(subscribers))
-    log.info("===================================")
-
-    next_egg_check = 0
-    next_event_check = 0
-
-    while True:
-        try:
-            now = time.monotonic()
-
-            if now >= next_egg_check:
-                check_rare_eggs()
-                next_egg_check = time.monotonic() + EGG_CHECK_INTERVAL
