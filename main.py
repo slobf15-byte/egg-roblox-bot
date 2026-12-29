@@ -1378,6 +1378,18 @@ def extract_discord_embed_alerts(message):
 def format_discord_egg_alert(raw_text):
     """Read egg spawn fields from Discord and preserve source values faithfully."""
     raw = raw_text or ""
+
+    # Discord commonly formats the direct game URL as a Markdown link:
+    # Join Game: [Click Here](https://www.roblox.com/...). Keep the URL
+    # before stripping Markdown so Telegram can make the Arabic call-to-action clickable.
+    game_match = re.search(
+        r"\bJoin\s+Game\s*:?\s*(?:\[([^\]]+)\]\((https?://[^)\s]+)\)|(https?://[^\s)]+))",
+        raw,
+        re.I,
+    )
+    game_url = ""
+    if game_match:
+        game_url = (game_match.group(2) or game_match.group(3) or "").rstrip(".,;")
     text = re.sub(r"<a?:[A-Za-z0-9_]+:\d+>", " ", raw)
     text = re.sub(r"\[([^\]]+)\]\((https?://[^)]+)\)", r"\1", text)
     text = text.replace("**", " ").replace("__", " ").replace(chr(96), " ")
@@ -1413,7 +1425,7 @@ def format_discord_egg_alert(raw_text):
     location = field(r"Location|Biome")
     money_raw = field(r"Hatched Value|Pet Value|Egg Value|Value|Money|Income")
     speed_raw = field(r"Recommended Speed|Speed")
-    game = field(r"Join Game")
+    game = game_url or field(r"Join Game")
 
     money = clean_text(money_raw).replace("~", "") or "غير متوفر"
     speed = clean_text(speed_raw) or "غير متوفرة"
@@ -1469,8 +1481,8 @@ def format_discord_egg_alert(raw_text):
         f"💵 قيمة البيضة / الحيوان بعد التفقيس: {money}",
         f"⚡ السرعة المطلوبة: {speed}",
     ]
-    if game.startswith("https://www.roblox.com/") or game.startswith("https://roblox.com/"):
-        lines.extend(["", f"🎮 رابط دخول اللعبة: [اضغط هنا]({game})"])
+    if re.match(r"^https?://(?:www\\.)?roblox\\.com/", game, re.I):
+        lines.extend(["", f"🎮 [اضغط هنا للدخول المباشر]({game})"])
     lines.extend(["", "المصدر: عبدالله الحربي"])
     return "\n".join(lines)
 
