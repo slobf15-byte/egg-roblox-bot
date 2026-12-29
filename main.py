@@ -1351,10 +1351,17 @@ def extract_discord_embed_alerts(message):
                 parts.append(field_value)
         if embed.url:
             parts.append(embed.url)
+
+        # The Discord message body may contain the custom egg emoji and the
+        # Join Game markdown link outside the embed itself. Include that source
+        # text when extracting media/links, without duplicating it in the alert.
+        embed_source = "\n".join(parts)
+        full_source = "\n".join(
+            part for part in (clean_text(message.content), embed_source) if part
+        )
+
         images = []
         # The embed's main image/thumbnail is the animal image.
-        # Also extract the linked custom egg emoji so both thumbnails travel
-        # together in the same compact Telegram alert.
         if embed.image and embed.image.url:
             images.append(embed.image.url)
         elif embed.thumbnail and embed.thumbnail.url:
@@ -1362,13 +1369,39 @@ def extract_discord_embed_alerts(message):
         elif len(attachment_images) == len(message.embeds):
             images.append(attachment_images[index])
 
-        egg_icon = re.search(
+        egg_icons = re.findall(
             r"\[:?([A-Za-z0-9_]*Egg[A-Za-z0-9_]*):?\]\((https?://cdn\.discordapp\.com/emojis/[^)]+)\)",
-            "\n".join(parts),
+            full_source,
             re.I,
         )
-        if egg_icon:
-            images.append(egg_icon.group(2))
+        if egg_icons:
+            egg_name_match = re.search(r"\bEgg\s*:\s*([^\n]+)", embed_source, re.I)
+            egg_name = clean_text(egg_name_match.group(1)).lower() if egg_name_match else ""
+            matching_icons = [
+                url for slug, url in egg_icons
+                if egg_name and any(
+                    token and token in slug.lower().replace("_", " ")
+                    for token in re.findall(r"[a-z0-9]+", egg_name)
+                )
+            ]
+            if matching_icons:
+                images.append(matching_icons[0])
+            elif len(egg_icons) == 1:
+                images.append(egg_icons[0][1])
+            elif len(egg_icons) == len(message.embeds):
+                images.append(egg_icons[index][1])
+
+        # Preserve a direct game URL even when Discord put it in message.content
+        # instead of the embed description/fields.
+        game_match = re.search(
+            r"\bJoin\s+Game\s*:?\s*(?:\[([^\]]+)\]\((https?://[^)\s]+)\)|(https?://[^\s)]+))",
+            full_source,
+            re.I,
+        )
+        if game_match and not re.search(r"\bJoin\s+Game\s*:", embed_source, re.I):
+            game_url = (game_match.group(2) or game_match.group(3) or "").rstrip(".,;")
+            parts.append(f"Join Game: [Click Here]({game_url})")
+
         payload_text = "\n".join(part for part in parts if part)
         if payload_text or images:
             payloads.append((payload_text, list(dict.fromkeys(images))))
@@ -1771,9 +1804,37 @@ def send_discord_egg_card(chat_id, image_urls, caption):
         buffer = BytesIO()
         canvas.save(buffer, format="JPEG", quality=72, optimize=True)
         buffer.seek(0)
+        # Telegram captions do not parse Markdown unless parse_mode is set.
+        # Convert our one Markdown text-link into a native text_link entity so
+        # the Arabic call-to-action stays clickable without exposing the URL.
+        caption_text = caption[:1000]
+        caption_entities = []
+        link_match = re.search(
+            r"\[([^\]]+)\]\((https?://[^)]+)\)",
+            caption_text,
+        )
+        if link_match:
+            visible_text, link_url = link_match.groups()
+            prefix = caption_text[:link_match.start()]
+            offset = len(prefix.encode("utf-16-le")) // 2
+            entity_length = len(visible_text.encode("utf-16-le")) // 2
+            caption_text = (
+                prefix + visible_text + caption_text[link_match.end():]
+            )
+            caption_entities.append({
+                "type": "text_link",
+                "offset": offset,
+                "length": entity_length,
+                "url": link_url,
+            })
+
+        send_data = {"chat_id": chat_id, "caption": caption_text}
+        if caption_entities:
+            send_data["caption_entities"] = json.dumps(caption_entities, ensure_ascii=False)
+
         response = session.post(
             f"{TELEGRAM_API}/sendPhoto",
-            data={"chat_id": chat_id, "caption": caption[:1000]},
+            data=send_data,
             files={"photo": ("egg-pet-65px.jpg", buffer, "image/jpeg")},
             timeout=15,
         )
@@ -1784,7 +1845,29 @@ def send_discord_egg_card(chat_id, image_urls, caption):
         return True
     except Exception as exc:
         log.warning("تعذر إرسال صور البيضة والحيوان المصغرة إلى %s: %s", chat_id, exc)
-        return send_text(chat_id, caption)
+        # Do not silently discard the clickable game URL on the text fallback.
+        fallback_text = caption
+        fallback_entities = []
+        link_match = re.search(r"\[([^\]]+)\]\((https?://[^)]+)\)", fallback_text)
+        if link_match:
+            visible_text, link_url = link_match.groups()
+            prefix = fallback_text[:link_match.start()]
+            offset = len(prefix.encode("utf-16-le")) // 2
+            entity_length = len(visible_text.encode("utf-16-le")) // 2
+            fallback_text = prefix + visible_text + fallback_text[link_match.end():]
+            fallback_entities.append({
+                "type": "text_link", "offset": offset,
+                "length": entity_length, "url": link_url
+            })
+        data = {"chat_id": chat_id, "text": fallback_text}
+        if fallback_entities:
+            data["entities"] = json.dumps(fallback_entities, ensure_ascii=False)
+        try:
+            telegram_call("sendMessage", data=data, timeout=12)
+            return True
+        except Exception:
+            log.exception("تعذر إرسال نص تنبيه البيضة الاحتياطي إلى %s", chat_id)
+            return False
 
 
 def forward_discord_alert(text, images, is_egg_alert=False):
