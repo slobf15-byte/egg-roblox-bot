@@ -52,9 +52,10 @@ EGG_CHECK_INTERVAL = 10
 EVENT_CHECK_INTERVAL = 10
 COMMAND_POLL_TIMEOUT = 2
 
-# Discord -> Telegram bridge. Set these in the hosting environment.
-# Discord bridge is enabled by default; set ENABLE_DISCORD_BRIDGE=false only to disable it.
-ENABLE_DISCORD_BRIDGE = os.getenv("ENABLE_DISCORD_BRIDGE", "true").strip().lower() in {"1", "true", "yes", "on"}
+# Discord -> Telegram bridge.
+# Reactivated by owner request: ignore a stale ENABLE_DISCORD_BRIDGE=false
+# value left in the hosting environment during the temporary website-source test.
+ENABLE_DISCORD_BRIDGE = True
 DISCORD_BOT_TOKEN = os.getenv("DISCORD_BOT_TOKEN", "").strip()
 DISCORD_CHANNEL_ID = os.getenv("DISCORD_CHANNEL_ID", "").strip()
 DISCORD_SOURCE_AUTHOR_IDS = {
