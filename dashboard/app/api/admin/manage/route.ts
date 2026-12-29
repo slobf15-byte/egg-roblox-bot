@@ -10,7 +10,7 @@ export async function GET() {
   try {
     await Promise.all([ensureSettings(), ensureAdminAudit()]);
     const [alerts, history, settings, audit] = await Promise.all([
-      db.query("SELECT id,alert_type,rarity,egg_name,pet_name,location,income,speed,game_url,spawn_at,alert_sent_at,created_at,message_text FROM egg_alerts ORDER BY COALESCE(spawn_at,created_at) DESC LIMIT 500"),
+      db.query("SELECT id,alert_type,rarity,egg_name,pet_name,location,income,speed,game_url,spawn_at,alert_sent_at,created_at,message_text FROM egg_alerts WHERE COALESCE(raw_payload->>'source','') <> 'stealegg_live_history' AND LOWER(COALESCE(source_name,'')) <> 'stealegg live stock' ORDER BY COALESCE(spawn_at,created_at) DESC LIMIT 500"),
       db.query("SELECT id,divine_name,rarity,location,spawn_at,observed_at,source_name,source_url FROM divine_spawn_archive ORDER BY COALESCE(spawn_at,observed_at) DESC LIMIT 500"),
       db.query("SELECT settings,updated_at FROM site_settings WHERE id=1"),
       db.query("SELECT id,action,entity_type,entity_ids,details,created_at FROM admin_audit_logs ORDER BY created_at DESC LIMIT 100")
