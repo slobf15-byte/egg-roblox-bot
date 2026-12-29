@@ -2219,4 +2219,53 @@ def handle_updates():
                 "أوامر البوت:\n\n"
                 "/start - الاشتراك\n"
                 "/events - جدول الأحداث\n"
-                "/status - حالة البوت\n"
+                "/status - حالة البوت\n"                "/stop - إيقاف التنبيهات"
+            )
+
+
+# =========================================================
+# التشغيل الرئيسي
+# =========================================================
+
+def main():
+    load_storage()
+    start_discord_bridge()
+
+    log.info("===================================")
+    log.info("🥚 تم تشغيل بوت تنبيهات البيوض - النسخة المحسنة")
+    log.info("SITE_ALERTS_ENABLED=%s; website feed is archive-only.", SITE_ALERTS_ENABLED)
+    log.info("Discord-to-Telegram bridge requested state: enabled=%s token_configured=%s channel_configured=%s", ENABLE_DISCORD_BRIDGE, bool(DISCORD_BOT_TOKEN), bool(DISCORD_CHANNEL_ID))
+    log.info("فحص سجل الحيوانات للأخطبوط فقط: كل %s ثوانٍ", EGG_CHECK_INTERVAL)
+    log.info("فحص الأحداث: كل %s ثوانٍ", EVENT_CHECK_INTERVAL)
+    log.info("عدد المشتركين: %s", len(subscribers))
+    log.info("===================================")
+
+    next_egg_check = 0
+    next_event_check = 0
+
+    while True:
+        try:
+            now = time.monotonic()
+
+            if now >= next_egg_check:
+                check_rare_eggs()
+                next_egg_check = time.monotonic() + EGG_CHECK_INTERVAL
+
+            if now >= next_event_check:
+                check_event_timers()
+                check_live_events()
+                next_event_check = time.monotonic() + EVENT_CHECK_INTERVAL
+
+            handle_updates()
+
+        except requests.RequestException as exc:
+            log.warning("خطأ اتصال: %s", exc)
+            time.sleep(2)
+
+        except Exception as exc:
+            log.exception("خطأ غير متوقع في التشغيل: %s", exc)
+            time.sleep(2)
+
+
+if __name__ == "__main__":
+    main()
