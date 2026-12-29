@@ -1352,11 +1352,12 @@ def extract_discord_embed_alerts(message):
         if embed.url:
             parts.append(embed.url)
         images = []
+        # Keep both Discord image slots (main image + thumbnail) together.
         if embed.image and embed.image.url:
             images.append(embed.image.url)
-        elif embed.thumbnail and embed.thumbnail.url:
+        if embed.thumbnail and embed.thumbnail.url:
             images.append(embed.thumbnail.url)
-        elif len(attachment_images) == len(message.embeds):
+        if not images and len(attachment_images) == len(message.embeds):
             images.append(attachment_images[index])
         payload_text = "\n".join(part for part in parts if part)
         if payload_text or images:
@@ -1698,6 +1699,51 @@ def format_secret_watch_alert(raw_text):
     return None
 
 
+def send_discord_egg_card(chat_id, image_urls, caption):
+    """Send egg and pet thumbnails side-by-side with the alert as one Telegram photo caption."""
+    urls = list(dict.fromkeys(url for url in (image_urls or []) if url))[:2]
+    if not urls:
+        return send_text(chat_id, caption)
+
+    try:
+        thumbs = []
+        for image_url in urls:
+            response = session.get(image_url, timeout=10)
+            response.raise_for_status()
+            with Image.open(BytesIO(response.content)) as original:
+                thumb = ImageOps.contain(
+                    original.convert("RGB"), (88, 88),
+                    method=Image.Resampling.LANCZOS
+                )
+                tile = Image.new("RGB", (96, 96), "#1f2937")
+                tile.paste(thumb, ((96 - thumb.width) // 2, (96 - thumb.height) // 2))
+                thumbs.append(tile)
+
+        # A compact horizontal strip: both source images remain tiny and adjacent.
+        gap = 8
+        canvas = Image.new("RGB", (len(thumbs) * 96 + (len(thumbs) - 1) * gap, 104), "#111827")
+        for index, thumb in enumerate(thumbs):
+            canvas.paste(thumb, (index * (96 + gap), 4))
+
+        buffer = BytesIO()
+        canvas.save(buffer, format="JPEG", quality=58, optimize=True)
+        buffer.seek(0)
+        response = session.post(
+            f"{TELEGRAM_API}/sendPhoto",
+            data={"chat_id": chat_id, "caption": caption[:1000]},
+            files={"photo": ("egg-pet-thumbnails.jpg", buffer, "image/jpeg")},
+            timeout=15,
+        )
+        response.raise_for_status()
+        result = response.json()
+        if not result.get("ok"):
+            raise RuntimeError(f"Telegram API error: {result}")
+        return True
+    except Exception as exc:
+        log.warning("تعذر إرسال صور البيضة والحيوان المصغرة إلى %s: %s", chat_id, exc)
+        return send_text(chat_id, caption)
+
+
 def forward_discord_alert(text, images, is_egg_alert=False):
     watch_message = None if is_egg_alert else format_secret_watch_alert(text)
     message = (
@@ -1711,8 +1757,8 @@ def forward_discord_alert(text, images, is_egg_alert=False):
 
     def deliver(chat_id):
         try:
-            if is_egg_alert and images:
-                return send_photo(chat_id, images[0], message, small_square=True)
+            if is_egg_alert:
+                return send_discord_egg_card(chat_id, images, message)
 
             if "فيضان البحيرة" in message and images:
                 return send_photo(chat_id, images[0], message, compact=True)
