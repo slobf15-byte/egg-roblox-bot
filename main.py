@@ -1802,7 +1802,29 @@ def send_discord_egg_card(chat_id, image_urls, caption):
     """Send the animal photo and linked egg icon as adjacent 65x65 tiles with one alert."""
     urls = list(dict.fromkeys(url for url in (image_urls or []) if url))[:2]
     if not urls:
-        return send_text(chat_id, caption)
+        # Even without downloadable images, preserve the hidden clickable game URL.
+        fallback_text = caption
+        entities = []
+        link_match = re.search(r"\[([^\]]+)\]\((https?://[^)]+)\)", fallback_text)
+        if link_match:
+            visible_text, link_url = link_match.groups()
+            prefix = fallback_text[:link_match.start()]
+            offset = len(prefix.encode("utf-16-le")) // 2
+            entity_length = len(visible_text.encode("utf-16-le")) // 2
+            fallback_text = prefix + visible_text + fallback_text[link_match.end():]
+            entities.append({
+                "type": "text_link", "offset": offset,
+                "length": entity_length, "url": link_url
+            })
+        data = {"chat_id": chat_id, "text": fallback_text}
+        if entities:
+            data["entities"] = json.dumps(entities, ensure_ascii=False)
+        try:
+            telegram_call("sendMessage", data=data, timeout=12)
+            return True
+        except Exception:
+            log.exception("تعذر إرسال تنبيه البيضة النصي إلى %s", chat_id)
+            return False
 
     try:
         tile_size = 65
