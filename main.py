@@ -516,9 +516,9 @@ def create_pet_info_card(details):
 
 
 def broadcast_pet_card(details):
-    # Site-derived alerts are archive/monitoring only; Telegram receives alerts from Discord.
-    log.info("SITE_TELEGRAM_SUPPRESSED type=pet_card")
-    return 0, []
+    if not SITE_ALERTS_ENABLED:
+        log.info("SITE_TELEGRAM_SUPPRESSED type=pet_card")
+        return 0, []
     successes = 0
     failed = []
     targets = notification_targets()
@@ -573,9 +573,9 @@ def notification_targets():
 
 
 def broadcast(message, image_url=None):
-    # Prevent all Steal a Egg website polling/timer alerts from reaching Telegram.
-    log.info("SITE_TELEGRAM_SUPPRESSED type=broadcast")
-    return 0, []
+    if not SITE_ALERTS_ENABLED:
+        log.info("SITE_TELEGRAM_SUPPRESSED type=broadcast")
+        return 0, []
     successes = 0
     failed = []
     targets = notification_targets()
@@ -592,9 +592,9 @@ def broadcast(message, image_url=None):
 
 
 def broadcast_two_photos(message, egg_image, pet_image):
-    # Prevent site-originated egg alerts from reaching Telegram.
-    log.info("SITE_TELEGRAM_SUPPRESSED type=broadcast_two_photos")
-    return 0, []
+    if not SITE_ALERTS_ENABLED:
+        log.info("SITE_TELEGRAM_SUPPRESSED type=broadcast_two_photos")
+        return 0, []
     successes = 0
     failed = []
     targets = notification_targets()
