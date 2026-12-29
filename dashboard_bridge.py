@@ -53,7 +53,14 @@ def _send(raw_text, formatted_text, images, is_egg_alert, source_event_id):
                 or _field(formatted_text, r"المنطقة|الموقع"))
     income = _field(raw, r"Hatched Value|Pet Value|Egg Value|Value|Money|Income")
     speed = _field(raw, r"Recommended Speed|Speed")
-    game_url = _field(raw, r"Join Game")
+    game_match = re.search(r"\bJoin\s+Game\b.*?(?:\[([^\]]+)\]\((https?://[^)\s]+)\)|(https?://[^\s)]+))", raw, re.I)
+    if not game_match:
+        game_match = re.search(r"\[[^\]]+\]\((https?://[^)\s]+)\)", formatted_text or "", re.I)
+    game_url = (
+        (game_match.group(2) or game_match.group(3)).rstrip(".,;")
+        if game_match and (game_match.group(2) or game_match.group(3))
+        else (game_match.group(1).rstrip(".,;") if game_match and game_match.lastindex == 1 else _field(raw, r"Join Game"))
+    )
 
     stamp = re.search(r"<t:(\d+):[tTRDdFf]>", raw)
     spawn_at = (
