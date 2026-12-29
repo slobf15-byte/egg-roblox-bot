@@ -1481,7 +1481,7 @@ def format_discord_egg_alert(raw_text):
         f"💵 قيمة البيضة / الحيوان بعد التفقيس: {money}",
         f"⚡ السرعة المطلوبة: {speed}",
     ]
-    if re.match(r"^https?://(?:www\\.)?roblox\\.com/", game, re.I):
+    if re.match(r"^https?://(?:www\.)?roblox\.com/", game, re.I):
         lines.extend(["", f"🎮 [اضغط هنا للدخول المباشر]({game})"])
     lines.extend(["", "المصدر: عبدالله الحربي"])
     return "\n".join(lines)
