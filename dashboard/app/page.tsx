@@ -46,9 +46,14 @@ function renderTelegramMessage(message:string){
  const nodes:React.ReactNode[]=[];
  let cursor=0,index=0,match:RegExpExecArray|null;
  while((match=pattern.exec(message))!==null){
-  if(match.index>cursor)nodes.push(message.slice(cursor,match.index));
   const url=match[2]||match[3],label=match[1]||url;
-  const isGameJoin=/(?:roblox\.com\/games|roblox\.com\/share|privateServerLinkCode)/i.test(url);
+  const preceding=message.slice(Math.max(0,match.index-100),match.index);
+  const isGameJoin=/(?:roblox\.com|rbx\.gg|privateServerLinkCode)/i.test(url)||/(?:اضغط\s*هنا|الدخول\s*المباشر|join\s*game)/i.test(preceding);
+  if(match.index>cursor){
+   let plain=message.slice(cursor,match.index);
+   if(isGameJoin) plain=plain.replace(/(?:🎮\s*)?(?:اضغط\s*هنا(?:\s*للدخول)?|الدخول\s*المباشر|join\s*game)\s*[:：-]?\s*$/i,"");
+   if(plain)nodes.push(plain);
+  }
   nodes.push(isGameJoin?<a key={index++} href={url} target="_blank" rel="noopener noreferrer" aria-label="الدخول المباشر إلى اللعبة" title="الدخول المباشر إلى اللعبة" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",verticalAlign:"middle",margin:"0 5px",width:34,height:34,borderRadius:10,background:"#16a34a",color:"#fff",textDecoration:"none",boxShadow:"0 2px 8px rgba(22,163,74,.3)"}}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 3h7v7"/><path d="M10 14 21 3"/><path d="M19 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6"/></svg></a>:<a key={index++} href={url} target="_blank" rel="noopener noreferrer" style={{color:"#8ceadd",textDecoration:"underline",overflowWrap:"anywhere"}}>{label}</a>);
   cursor=pattern.lastIndex;
  }
