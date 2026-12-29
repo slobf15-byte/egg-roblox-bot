@@ -1460,7 +1460,7 @@ def format_discord_egg_alert(raw_text):
         f"⚡ السرعة المطلوبة: {speed}",
     ]
     if game.startswith("https://www.roblox.com/") or game.startswith("https://roblox.com/"):
-        lines.extend(["", f"🎮 رابط دخول اللعبة: {game}"])
+        lines.extend(["", f"🎮 رابط دخول اللعبة: [اضغط هنا]({game})"])
     lines.extend(["", "المصدر: عبدالله الحربي"])
     return "\n".join(lines)
 
