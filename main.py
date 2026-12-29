@@ -19,6 +19,7 @@ from bs4 import BeautifulSoup
 from divine_spawn_tracker import record_divine_history
 from divine_cycle_monitor import record_source_poll
 from divine_pattern_analyzer import analyze as analyze_divine_patterns
+from dashboard_bridge import publish_alert_async
 
 # =========================================================
 # EGGSLOB BOT - نسخة محسنة لتنبيهات البيوض
@@ -1923,7 +1924,7 @@ def send_discord_egg_card(chat_id, image_urls, caption):
             return False
 
 
-def forward_discord_alert(text, images, is_egg_alert=False):
+def forward_discord_alert(text, images, is_egg_alert=False, source_event_id=None):
     watch_message = None if is_egg_alert else format_secret_watch_alert(text)
     message = (
         format_discord_egg_alert(text) if is_egg_alert
@@ -1961,6 +1962,9 @@ def forward_discord_alert(text, images, is_egg_alert=False):
 
     successes = sum(1 for result in results if result)
     failed = len(targets) - successes
+    if successes:
+        # Mirror only alerts that Telegram accepted; this never blocks delivery.
+        publish_alert_async(text, message, images, is_egg_alert, source_event_id)
     log.info(
         "Discord alert delivery complete: targets=%s successes=%s failed=%s",
         len(targets), successes, failed
@@ -2080,7 +2084,7 @@ def start_discord_bridge():
         # animal image travel together; never merge animals/images from siblings.
         embed_payloads = extract_discord_embed_alerts(message)
         if embed_payloads:
-            for embed_text, embed_images in embed_payloads:
+            for embed_index, (embed_text, embed_images) in enumerate(embed_payloads):
                 if not embed_text and not embed_images:
                     continue
                 embed_is_egg = looks_like_egg_alert(embed_text)
@@ -2089,11 +2093,12 @@ def start_discord_bridge():
                     embed_text,
                     embed_images[:2],
                     embed_is_egg,
+                    f"{message_id}:{embed_index}",
                 )
         else:
             # Messages without embeds remain a single alert.
             await __import__("asyncio").to_thread(
-                forward_discord_alert, text, images[:1], is_egg_alert
+                forward_discord_alert, text, images[:1], is_egg_alert, message_id
             )
         discord_seen.add(message_id)
         save_discord_seen()
