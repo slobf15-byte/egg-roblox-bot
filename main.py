@@ -1818,6 +1818,7 @@ def start_discord_bridge():
     intents = discord.Intents.default()
     intents.guilds = True
     intents.guild_messages = True
+    intents.dm_messages = True
     intents.message_content = True
 
     client = discord.Client(intents=intents)
@@ -1832,12 +1833,22 @@ def start_discord_bridge():
 
     @client.event
     async def on_message(message):
-        if not message.guild or str(message.channel.id) != DISCORD_CHANNEL_ID:
-            return
         if client.user and message.author.id == client.user.id:
             return
-        if DISCORD_SOURCE_AUTHOR_IDS and str(message.author.id) not in DISCORD_SOURCE_AUTHOR_IDS:
-            return
+
+        author_id = str(message.author.id)
+        if message.guild:
+            # Guild alerts are accepted only from the configured source channel.
+            if str(message.channel.id) != DISCORD_CHANNEL_ID:
+                return
+            if DISCORD_SOURCE_AUTHOR_IDS and author_id not in DISCORD_SOURCE_AUTHOR_IDS:
+                return
+        else:
+            # DMs are private by default: forward only messages from explicitly
+            # allowlisted Discord source accounts; never relay arbitrary user DMs.
+            if not DISCORD_SOURCE_AUTHOR_IDS or author_id not in DISCORD_SOURCE_AUTHOR_IDS:
+                log.info("Discord DM ignored: sender is not in DISCORD_SOURCE_AUTHOR_IDS")
+                return
 
         message_id = str(message.id)
         if message_id in discord_seen:
@@ -1940,7 +1951,7 @@ def start_discord_bridge():
         "DISCORD_BRIDGE_STARTING enabled=%s token_configured=%s channel_configured=%s",
         ENABLE_DISCORD_BRIDGE, bool(DISCORD_BOT_TOKEN), bool(DISCORD_CHANNEL_ID)
     )
-    log.info("Discord bridge thread started.")
+    log.info("Discord bridge thread started; approved source-channel alerts and allowlisted DMs enabled.")
 
 
 # =========================================================
