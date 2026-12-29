@@ -1516,9 +1516,22 @@ def format_lake_flood_spawn_alert(raw_text):
         "abyssjaw": "أبيس جاو",
         "prismare": "بريزمار",
     }
+    # Discord wraps egg names and rarity labels in custom-emoji markdown links.
+    odds_text = re.sub(
+        r"\[([^\]]+)\]\(https?://[^)]+\)",
+        lambda match: match.group(1),
+        raw,
+    )
+    odds_text = odds_text.replace("**", " ").replace("__", " ").replace(chr(96), " ")
+    odds_text = re.sub(r"<a?:[A-Za-z0-9_]+:\d+>", " ", odds_text)
+    odds_text = re.sub(r"(?<!\w):([A-Za-z][A-Za-z0-9_]*):", r" \1 ", odds_text)
+    odds_text = re.sub(r"https?://\S+", " ", odds_text)
+    odds_text = re.sub(r"\s+", " ", odds_text)
+
     rows = re.findall(
-        r"([A-Za-z][A-Za-z0-9'-]*)\s*[·•]\s*(Cosmic|Secret|Eternal|Divine)\s*[·•]\s*([\d.]+%)",
-        raw, re.I
+        r"\b(Jellynova|Flarefish|Tideler|Abyssjaw|Prismare)\b\s*[·•]\s*"
+        r"(Cosmic|Secret|Eternal|Divine)\s*[·•]\s*([\d.]+)\s*%",
+        odds_text, re.I
     )
     lines = [
         "🌊 فيضان البحيرة",
@@ -1536,11 +1549,11 @@ def format_lake_flood_spawn_alert(raw_text):
     for egg_name, rarity, chance in rows:
         name_ar = egg_names.get(egg_name.lower(), egg_name)
         rarity_text = rarity_ar.get(rarity.lower(), rarity)
-        line = f"• {name_ar} — {rarity_text} — {chance}"
+        line = f"• {name_ar} — {rarity_text} — {chance}%"
         if egg_name.lower() == "prismare":
             income_match = re.search(
-                r"Prismare\s*[·•]\s*Divine\s*[·•]\s*[\d.]+%\s*[·•]\s*\$?([\d.,]+\s*[KMBT])/s",
-                raw, re.I
+                r"\$?([\d.,]+\s*[KMBT])\s*/\s*s",
+                odds_text, re.I
             )
             if income_match:
                 line += f" — الدخل: {translate_metric(income_match.group(1), per_second=True)}"
