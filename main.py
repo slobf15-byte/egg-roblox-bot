@@ -64,6 +64,10 @@ DISCORD_SOURCE_AUTHOR_IDS = {
     if item.strip()
 }
 
+# Website polling remains available for Divine history/archive only.
+# No website-derived alert is allowed to reach Telegram; Discord is the alert source.
+SITE_ALERTS_ENABLED = False
+
 SUBSCRIBERS_FILE = "subscribers.json"
 EGG_STATE_FILE = "egg_state.json"
 EVENT_STATE_FILE = "event_state.json"
@@ -943,8 +947,12 @@ def make_egg_message(pet, details):
 
 
 def send_octopus_alert(pet, details):
+    # Octopus records come from the website history feed, not Discord.
+    # Keep collecting/archive-tracking them, but never send them to Telegram.
+    if not SITE_ALERTS_ENABLED:
+        log.info("SITE_TELEGRAM_SUPPRESSED type=octopus name=%s", pet.get("name", "unknown"))
+        return False
     details["spawned"] = pet.get("spawned", "غير متوفر")
-    # بطاقة واحدة: صورة الحيوان المصغرة بجانب معلوماته، بدلاً من صورة كبيرة فوق النص.
     return broadcast_pet_card(details)
 
 
@@ -1983,7 +1991,7 @@ def main():
 
     log.info("===================================")
     log.info("🥚 تم تشغيل بوت تنبيهات البيوض - النسخة المحسنة")
-    log.info("Site-originated Telegram alerts are disabled; Divine archive monitoring remains active.")
+    log.info("SITE_ALERTS_ENABLED=%s; website feed is archive-only.", SITE_ALERTS_ENABLED)
     log.info("Discord-to-Telegram bridge requested state: enabled=%s token_configured=%s channel_configured=%s", ENABLE_DISCORD_BRIDGE, bool(DISCORD_BOT_TOKEN), bool(DISCORD_CHANNEL_ID))
     log.info("فحص سجل الحيوانات للأخطبوط فقط: كل %s ثوانٍ", EGG_CHECK_INTERVAL)
     log.info("فحص الأحداث: كل %s ثوانٍ", EVENT_CHECK_INTERVAL)
