@@ -1364,7 +1364,7 @@ def extract_discord_embed_alerts(message):
 
         egg_icon = re.search(
             r"\[:?([A-Za-z0-9_]*Egg[A-Za-z0-9_]*):?\]\((https?://cdn\.discordapp\.com/emojis/[^)]+)\)",
-            payload_text,
+            "\n".join(parts),
             re.I,
         )
         if egg_icon:
