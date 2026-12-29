@@ -1374,6 +1374,17 @@ def extract_discord_embed_alerts(message):
             full_source,
             re.I,
         )
+        # Also support Discord's native custom-emoji markup, which exposes
+        # the emoji ID rather than a Markdown CDN link in the raw message.
+        for emoji_name, emoji_id in re.findall(
+            r"<a?:([A-Za-z0-9_]*Egg[A-Za-z0-9_]*):(\d+)>",
+            full_source,
+            re.I,
+        ):
+            egg_icons.append((
+                emoji_name,
+                f"https://cdn.discordapp.com/emojis/{emoji_id}.webp?size=96&quality=lossless",
+            ))
         if egg_icons:
             egg_name_match = re.search(r"\bEgg\s*:\s*([^\n]+)", embed_source, re.I)
             egg_name = clean_text(egg_name_match.group(1)).lower() if egg_name_match else ""
@@ -1398,8 +1409,20 @@ def extract_discord_embed_alerts(message):
             full_source,
             re.I,
         )
-        if game_match and not re.search(r"\bJoin\s+Game\s*:", embed_source, re.I):
+        game_url = ""
+        if game_match:
             game_url = (game_match.group(2) or game_match.group(3) or "").rstrip(".,;")
+        elif re.search(r"\bJoin\s+Game\b", full_source, re.I):
+            # Some Discord layouts render "Click Here" as a separate embed
+            # link/button and put the actual Roblox URL elsewhere in the payload.
+            roblox_match = re.search(
+                r"https?://(?:www\.)?roblox\.com/[^\s)<>]+",
+                full_source,
+                re.I,
+            )
+            if roblox_match:
+                game_url = roblox_match.group(0).rstrip(".,;")
+        if game_url and not re.search(r"\bJoin\s+Game\s*:", embed_source, re.I):
             parts.append(f"Join Game: [Click Here]({game_url})")
 
         payload_text = "\n".join(part for part in parts if part)
@@ -1423,6 +1446,14 @@ def format_discord_egg_alert(raw_text):
     game_url = ""
     if game_match:
         game_url = (game_match.group(2) or game_match.group(3) or "").rstrip(".,;")
+    elif re.search(r"\bJoin\s+Game\b", raw, re.I):
+        roblox_match = re.search(
+            r"https?://(?:www\.)?roblox\.com/[^\s)<>]+",
+            raw,
+            re.I,
+        )
+        if roblox_match:
+            game_url = roblox_match.group(0).rstrip(".,;")
     text = re.sub(r"<a?:[A-Za-z0-9_]+:\d+>", " ", raw)
     text = re.sub(r"\[([^\]]+)\]\((https?://[^)]+)\)", r"\1", text)
     text = text.replace("**", " ").replace("__", " ").replace(chr(96), " ")
@@ -2198,22 +2229,3 @@ def main():
             if now >= next_egg_check:
                 check_rare_eggs()
                 next_egg_check = time.monotonic() + EGG_CHECK_INTERVAL
-
-            if now >= next_event_check:
-                check_event_timers()
-                check_live_events()
-                next_event_check = time.monotonic() + EVENT_CHECK_INTERVAL
-
-            handle_updates()
-
-        except requests.RequestException as exc:
-            log.warning("خطأ اتصال: %s", exc)
-            time.sleep(2)
-
-        except Exception as exc:
-            log.exception("خطأ غير متوقع في التشغيل: %s", exc)
-            time.sleep(2)
-
-
-if __name__ == "__main__":
-    main()
