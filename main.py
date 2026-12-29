@@ -57,7 +57,7 @@ COMMAND_POLL_TIMEOUT = 2
 # value left in the hosting environment during the temporary website-source test.
 ENABLE_DISCORD_BRIDGE = True
 DISCORD_BOT_TOKEN = os.getenv("DISCORD_BOT_TOKEN", "").strip()
-DISCORD_CHANNEL_ID = os.getenv("DISCORD_CHANNEL_ID", "").strip()
+DISCORD_CHANNEL_ID = os.getenv("DISCORD_CHANNEL_ID", "1364868330879713345").strip()
 DISCORD_SOURCE_AUTHOR_IDS = {
     item.strip()
     for item in os.getenv("DISCORD_SOURCE_AUTHOR_IDS", "").split(",")
@@ -1456,7 +1456,7 @@ def format_discord_egg_alert(raw_text):
         f"💎 ندرة البيضة: {rarity_ar}",
         f"📍 المنطقة: {translate_alert_location(location)}",
         f"🕒 وقت الظهور: {spawned} بتوقيت السعودية",
-        f"💰 قيمة البيضة / الحيوان بعد التفقيس: {money}",
+        f"💵 قيمة البيضة / الحيوان بعد التفقيس: {money}",
         f"⚡ السرعة المطلوبة: {speed}",
     ]
     if game.startswith("https://www.roblox.com/") or game.startswith("https://roblox.com/"):
