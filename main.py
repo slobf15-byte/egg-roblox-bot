@@ -1352,12 +1352,13 @@ def extract_discord_embed_alerts(message):
         if embed.url:
             parts.append(embed.url)
         images = []
-        # Keep both Discord image slots (main image + thumbnail) together.
+        # Bind exactly one image to this embed/animal. Prefer the main image;
+        # use the thumbnail only when the main image is absent.
         if embed.image and embed.image.url:
             images.append(embed.image.url)
-        if embed.thumbnail and embed.thumbnail.url:
+        elif embed.thumbnail and embed.thumbnail.url:
             images.append(embed.thumbnail.url)
-        if not images and len(attachment_images) == len(message.embeds):
+        elif len(attachment_images) == len(message.embeds):
             images.append(attachment_images[index])
         payload_text = "\n".join(part for part in parts if part)
         if payload_text or images:
@@ -1918,34 +1919,25 @@ def start_discord_bridge():
             len(images),
         )
 
-        # تنبيه البيضة يُرسل مرة واحدة: نجمع صورة البيضة والحيوان من جميع Embeds
-        # ونضعهما بجانب بعضهما في صورة مصغرة واحدة مع نص التنبيه في نفس رسالة Telegram.
+        # Treat every Discord embed as its own alert. Its text and its own
+        # animal image travel together; never merge animals/images from siblings.
         embed_payloads = extract_discord_embed_alerts(message)
-        if is_egg_alert:
-            combined_images = list(dict.fromkeys(
-                image_url
-                for _, embed_images in embed_payloads
-                for image_url in embed_images
-            ))
-            if not combined_images:
-                combined_images = images
-            await __import__("asyncio").to_thread(
-                forward_discord_alert, text, combined_images[:2], True
-            )
-        elif embed_payloads:
-            # رسائل الأحداث تبقى مستقلة بحسب كل Embed كما كانت.
+        if embed_payloads:
             for embed_text, embed_images in embed_payloads:
-                if not embed_text:
+                if not embed_text and not embed_images:
                     continue
+                embed_is_egg = looks_like_egg_alert(embed_text)
                 await __import__("asyncio").to_thread(
                     forward_discord_alert,
                     embed_text,
-                    embed_images,
-                    looks_like_egg_alert(embed_text)
+                    embed_images[:1],
+                    embed_is_egg,
                 )
         else:
-            # دعم الرسائل التي لا تحتوي على Embeds.
-            await __import__("asyncio").to_thread(forward_discord_alert, text, images, False)
+            # Messages without embeds remain a single alert.
+            await __import__("asyncio").to_thread(
+                forward_discord_alert, text, images[:1], is_egg_alert
+            )
         discord_seen.add(message_id)
         save_discord_seen()
 
