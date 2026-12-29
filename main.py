@@ -1352,14 +1352,23 @@ def extract_discord_embed_alerts(message):
         if embed.url:
             parts.append(embed.url)
         images = []
-        # Bind exactly one image to this embed/animal. Prefer the main image;
-        # use the thumbnail only when the main image is absent.
+        # The embed's main image/thumbnail is the animal image.
+        # Also extract the linked custom egg emoji so both thumbnails travel
+        # together in the same compact Telegram alert.
         if embed.image and embed.image.url:
             images.append(embed.image.url)
         elif embed.thumbnail and embed.thumbnail.url:
             images.append(embed.thumbnail.url)
         elif len(attachment_images) == len(message.embeds):
             images.append(attachment_images[index])
+
+        egg_icon = re.search(
+            r"\[:?([A-Za-z0-9_]*Egg[A-Za-z0-9_]*):?\]\((https?://cdn\.discordapp\.com/emojis/[^)]+)\)",
+            payload_text,
+            re.I,
+        )
+        if egg_icon:
+            images.append(egg_icon.group(2))
         payload_text = "\n".join(part for part in parts if part)
         if payload_text or images:
             payloads.append((payload_text, list(dict.fromkeys(images))))
@@ -1714,7 +1723,7 @@ def format_secret_watch_alert(raw_text):
 
 
 def send_discord_egg_card(chat_id, image_urls, caption):
-    """Send egg/pet images as 65x65 tiles with the alert in one Telegram photo message."""
+    """Send the animal photo and linked egg icon as adjacent 65x65 tiles with one alert."""
     urls = list(dict.fromkeys(url for url in (image_urls or []) if url))[:2]
     if not urls:
         return send_text(chat_id, caption)
@@ -1930,7 +1939,7 @@ def start_discord_bridge():
                 await __import__("asyncio").to_thread(
                     forward_discord_alert,
                     embed_text,
-                    embed_images[:1],
+                    embed_images[:2],
                     embed_is_egg,
                 )
         else:
