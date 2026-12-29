@@ -21,7 +21,9 @@ function alertRegionSpeed(a:A){
 function alertLocation(a:A){return a.location||fieldFromText(a.message_text,"(?:📍\\s*)?(?:المنطقة|الموقع|Biome|Location|Region|Area)")||fieldFromText(a.raw_payload?.source_text||a.raw_payload?.raw?.row_text,"(?:Biome|Location|Region|Area)")||"المنطقة غير محددة";}
 function normalizedTelegramAlert(a:A){
  const lines=(a.message_text||"").split(/\\r?\\n/);
- const location=alertLocation(a);
+ const parsedLocation=fieldFromText(a.message_text,"(?:📍\\s*)?(?:المنطقة|الموقع|Biome|Location|Region|Area)");
+ const storedLocation=a.location&&!/^(?:غير متوفر(?:ة)?|غير محدد(?:ة)?|unknown|n\\/a)$/i.test(a.location.trim())?a.location:null;
+ const location=parsedLocation||storedLocation||alertLocation({...a,location:null});
  const speed=alertRegionSpeed({...a,location,speed:null});
  let speedDone=false,sourceDone=false;
  const out=lines.map(line=>{
