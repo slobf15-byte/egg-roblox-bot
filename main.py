@@ -1700,38 +1700,46 @@ def format_secret_watch_alert(raw_text):
 
 
 def send_discord_egg_card(chat_id, image_urls, caption):
-    """Send egg and pet thumbnails side-by-side with the alert as one Telegram photo caption."""
+    """Send egg/pet images as 65x65 tiles with the alert in one Telegram photo message."""
     urls = list(dict.fromkeys(url for url in (image_urls or []) if url))[:2]
     if not urls:
         return send_text(chat_id, caption)
 
     try:
-        thumbs = []
+        tile_size = 65
+        gap = 4
+        tiles = []
         for image_url in urls:
             response = session.get(image_url, timeout=10)
             response.raise_for_status()
             with Image.open(BytesIO(response.content)) as original:
                 thumb = ImageOps.contain(
-                    original.convert("RGB"), (88, 88),
+                    original.convert("RGB"), (tile_size, tile_size),
                     method=Image.Resampling.LANCZOS
                 )
-                tile = Image.new("RGB", (96, 96), "#1f2937")
-                tile.paste(thumb, ((96 - thumb.width) // 2, (96 - thumb.height) // 2))
-                thumbs.append(tile)
+                tile = Image.new("RGB", (tile_size, tile_size), "#1f2937")
+                tile.paste(
+                    thumb,
+                    ((tile_size - thumb.width) // 2, (tile_size - thumb.height) // 2)
+                )
+                tiles.append(tile)
 
-        # A compact horizontal strip: both source images remain tiny and adjacent.
-        gap = 8
-        canvas = Image.new("RGB", (len(thumbs) * 96 + (len(thumbs) - 1) * gap, 104), "#111827")
-        for index, thumb in enumerate(thumbs):
-            canvas.paste(thumb, (index * (96 + gap), 4))
+        # One compact image strip: each egg/pet thumbnail is exactly 65x65.
+        canvas = Image.new(
+            "RGB",
+            (len(tiles) * tile_size + (len(tiles) - 1) * gap, tile_size),
+            "#111827"
+        )
+        for index, tile in enumerate(tiles):
+            canvas.paste(tile, (index * (tile_size + gap), 0))
 
         buffer = BytesIO()
-        canvas.save(buffer, format="JPEG", quality=58, optimize=True)
+        canvas.save(buffer, format="JPEG", quality=72, optimize=True)
         buffer.seek(0)
         response = session.post(
             f"{TELEGRAM_API}/sendPhoto",
             data={"chat_id": chat_id, "caption": caption[:1000]},
-            files={"photo": ("egg-pet-thumbnails.jpg", buffer, "image/jpeg")},
+            files={"photo": ("egg-pet-65px.jpg", buffer, "image/jpeg")},
             timeout=15,
         )
         response.raise_for_status()
@@ -1885,19 +1893,34 @@ def start_discord_bridge():
             len(images),
         )
 
-        # كل Embed يمثل تنبيهاً مستقلاً، مع إبقاء صورة الحيوان مع بياناته.
+        # تنبيه البيضة يُرسل مرة واحدة: نجمع صورة البيضة والحيوان من جميع Embeds
+        # ونضعهما بجانب بعضهما في صورة مصغرة واحدة مع نص التنبيه في نفس رسالة Telegram.
         embed_payloads = extract_discord_embed_alerts(message)
-        if embed_payloads:
+        if is_egg_alert:
+            combined_images = list(dict.fromkeys(
+                image_url
+                for _, embed_images in embed_payloads
+                for image_url in embed_images
+            ))
+            if not combined_images:
+                combined_images = images
+            await __import__("asyncio").to_thread(
+                forward_discord_alert, text, combined_images[:2], True
+            )
+        elif embed_payloads:
+            # رسائل الأحداث تبقى مستقلة بحسب كل Embed كما كانت.
             for embed_text, embed_images in embed_payloads:
                 if not embed_text:
                     continue
-                embed_is_egg = looks_like_egg_alert(embed_text)
                 await __import__("asyncio").to_thread(
-                    forward_discord_alert, embed_text, embed_images, embed_is_egg
+                    forward_discord_alert,
+                    embed_text,
+                    embed_images,
+                    looks_like_egg_alert(embed_text)
                 )
         else:
             # دعم الرسائل التي لا تحتوي على Embeds.
-            await __import__("asyncio").to_thread(forward_discord_alert, text, images, is_egg_alert)
+            await __import__("asyncio").to_thread(forward_discord_alert, text, images, False)
         discord_seen.add(message_id)
         save_discord_seen()
 
