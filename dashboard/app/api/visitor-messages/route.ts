@@ -5,8 +5,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    await ensureVisitorSchema();
-    const result = await db.query("SELECT id, display_name, message_text, created_at FROM visitor_messages ORDER BY created_at DESC LIMIT 100");
+    const result = await db.query("SELECT id, display_name, message_text, created_at FROM visitor_messages ORDER BY created_at DESC LIMIT 30");
     return NextResponse.json({ messages: result.rows });
   } catch {
     return NextResponse.json({ error: "تعذر تحميل رسائل المجلس حالياً." }, { status: 503 });
